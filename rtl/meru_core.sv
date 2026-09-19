@@ -68,6 +68,9 @@ module meru_core
   output logic [XLEN-1:0]   dmem_wdata,
   input  logic [XLEN-1:0]   dmem_rdata,
   input  logic              dmem_gnt,    // bus granted this cycle (arbiter)
+  output logic              bus_lock,    // hold the bus: RMW pair in progress
+  input  logic              snoop_we,    // another master committed a write
+  input  logic [XLEN-1:0]   snoop_addr,  // address of that write (byte address)
 
   // ---- atomic (custom-0) bus: single indivisible read-modify-write ---------
   output logic              amo_req,     // asserted in S_AMO
@@ -496,8 +499,10 @@ module meru_core
   //   S_AMOLD : read M[rs1] -> amo_t (this is rd for LR/AMO<op>); LR also arms
   //             the reservation; a failed SC skips the store and reports 1.
   //   S_AMOST : write the computed value back (AMO<op>) or rs2 (SC-success).
-  // A single-hart reservation register {valid,word-addr} gives SC.W its
+  // A per-hart reservation register {valid,word-addr} gives SC.W its
   // semantics: SC succeeds iff the reservation is still valid for this word.
+  // It is cleared by this hart's own stores and by a snooped write from any
+  // other master (snoop_we/snoop_addr), so SC.W is race-detecting across harts.
   // ==========================================================================
   logic            resv_valid;
   logic [XLEN-3:0] resv_word;             // reserved word address (addr>>2)
@@ -536,6 +541,13 @@ module meru_core
   assign dmem_be    = in_amost ? 4'hF        : st_be;
   assign dmem_re    = (state == S_LOAD)  || (state == S_AMOLD);
   assign dmem_we    = (state == S_STORE) || in_amost;
+
+  // A standard RV32A AMO<op>.W / SC.W is a READ beat (S_AMOLD) followed by a
+  // WRITE beat (S_AMOST) on the shared bus.  Those two beats must be
+  // indivisible, so the hart asks the arbiter to hold the bus for the pair;
+  // without it another hart can write the word in between and the
+  // read-modify-write loses that update.
+  assign bus_lock   = (state == S_AMOLD) || in_amost;
 
   assign amo_req    = (state == S_AMO);
   assign amo_op     = funct3;
@@ -834,6 +846,15 @@ module meru_core
         // ------------------------------------------------------------------
         default: state <= S_FETCH;
       endcase
+
+      // ---- LR/SC reservation: snoop other masters' writes -----------------
+      // A write to the reserved word by ANY other hart breaks this hart's
+      // reservation, so the racing SC.W fails and its loop retries.  This is
+      // what makes the standard LR.W/SC.W pair safe across harts; the SoC
+      // masks out this hart's own writes (its own store already clears the
+      // reservation in S_STORE).
+      if (snoop_we && resv_valid && (resv_word == snoop_addr[XLEN-1:2]))
+        resv_valid <= 1'b0;
     end
   end
 

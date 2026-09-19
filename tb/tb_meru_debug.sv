@@ -67,6 +67,7 @@ module tb_meru_debug;
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
     .dmem_be(dmem_be), .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
     .dmem_gnt(dmem_gnt),
+    .bus_lock(), .snoop_we(1'b0), .snoop_addr(32'h0),
     .amo_req(amo_req), .amo_op(amo_op), .amo_addr(amo_addr),
     .amo_wdata(amo_wdata), .amo_rdata(amo_rdata), .amo_gnt(amo_gnt),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
