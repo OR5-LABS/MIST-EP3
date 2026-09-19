@@ -1,0 +1,4 @@
+build.sh 0 1 0
+build_rvfi.sh 0 1 0
+build_smp4.sh 0 1 0
+run_debug.sh 0 1 0
