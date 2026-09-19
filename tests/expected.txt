@@ -1,4 +1,6 @@
 build.sh 0 1 0
-build_rvfi.sh 0 1 0
+build_rvfi.sh 0 1 2
 build_smp4.sh 0 1 0
 run_debug.sh 0 1 0
+run_isa.sh 0 59 0
+run_lrsc_std.sh 0 1 0

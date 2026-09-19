@@ -44,7 +44,8 @@ module meru_soc
   parameter int unsigned NH          = 4,          // number of harts (2 or 4)
   parameter logic [XLEN-1:0] SMP_BASE    = 32'h1000_0000,
   parameter logic [XLEN-1:0] TOHOST_ADDR = 32'h2000_0000,
-  parameter logic [XLEN-1:0] DRAM_BASE   = 32'h8000_0000
+  parameter logic [XLEN-1:0] DRAM_BASE   = 32'h8000_0000,
+  parameter logic [XLEN-1:0] RESET_PC    = 32'h0       // hart reset vector
 )(
   input  logic              clk,
   input  logic              rst,
@@ -78,6 +79,9 @@ module meru_soc
   logic [XLEN-1:0] h_dmem_wdata[NH];
   logic [XLEN-1:0] h_dmem_rdata[NH];
   logic            h_dmem_gnt  [NH];
+  logic            h_bus_lock  [NH];
+  logic            h_snoop_we  [NH];
+  logic [XLEN-1:0] h_snoop_addr[NH];
 
   logic            h_amo_req   [NH];
   logic [2:0]      h_amo_op    [NH];
@@ -99,14 +103,15 @@ module meru_soc
     for (gi = 0; gi < NH; gi = gi + 1) begin : g_hart
       meru_core #(
         .HART_ID (gi[XLEN-1:0]),
-        .RESET_PC(32'h0)
+        .RESET_PC(RESET_PC)
       ) u_hart (
         .clk(clk), .rst(rst),
         .imem_addr (h_imem_addr[gi]),  .imem_rdata(h_imem_rdata[gi]),
         .dmem_addr (h_dmem_addr[gi]),  .dmem_re(h_dmem_re[gi]),
         .dmem_we   (h_dmem_we[gi]),    .dmem_be(h_dmem_be[gi]),
         .dmem_wdata(h_dmem_wdata[gi]), .dmem_rdata(h_dmem_rdata[gi]),
-        .dmem_gnt  (h_dmem_gnt[gi]),
+        .dmem_gnt  (h_dmem_gnt[gi]),   .bus_lock(h_bus_lock[gi]),
+        .snoop_we  (h_snoop_we[gi]),   .snoop_addr(h_snoop_addr[gi]),
         .amo_req   (h_amo_req[gi]),    .amo_op(h_amo_op[gi]),
         .amo_addr  (h_amo_addr[gi]),   .amo_wdata(h_amo_wdata[gi]),
         .amo_rdata (h_amo_rdata[gi]),  .amo_gnt(h_amo_gnt[gi]),
@@ -162,22 +167,58 @@ module meru_soc
   // that k=0 (the pointer itself, highest priority) is evaluated LAST and wins
   // any tie.  Index arithmetic is kept on plain `int` to avoid width/modulo
   // surprises, and gnt/sel_idx are assigned from that resolved integer index.
+  //
+  //   Bus lock: a hart doing a standard RV32A read-modify-write (LOAD beat then
+  //   STORE beat) asserts bus_lock for the pair.  While a lock is held the
+  //   arbiter only ever grants the locking hart, so no other hart can write the
+  //   word between the two beats — that is what makes AMO<op>.W indivisible on
+  //   the shared bus.  The lock lasts at most two bus beats, so it cannot
+  //   starve the others.
+  logic             lock_held;
+  logic [HSEL_W-1:0] lock_hart;
+  wire              lock_active = lock_held && h_bus_lock[lock_hart];
+
   logic        found;
   int unsigned cidx;
   always_comb begin
     gnt     = '0;
     sel_idx = '0;
     found   = 1'b0;
-    for (int k = NH-1; k >= 0; k = k - 1) begin
-      cidx = (int'(rr) + k) % NH;      // candidate hart index (wrapped)
-      if (want[cidx]) begin
-        gnt     = '0;
-        gnt[cidx] = 1'b1;
-        sel_idx = cidx[HSEL_W-1:0];
-        found   = 1'b1;
+    if (lock_active) begin
+      // locked: only the lock owner may be granted
+      if (want[lock_hart]) begin
+        gnt[lock_hart] = 1'b1;
+        sel_idx        = lock_hart;
+        found          = 1'b1;
+      end
+    end else begin
+      for (int k = NH-1; k >= 0; k = k - 1) begin
+        cidx = (int'(rr) + k) % NH;      // candidate hart index (wrapped)
+        if (want[cidx]) begin
+          gnt     = '0;
+          gnt[cidx] = 1'b1;
+          sel_idx = cidx[HSEL_W-1:0];
+          found   = 1'b1;
+        end
       end
     end
     if (!found) gnt = '0;
+  end
+
+  // take the lock when a hart that is mid-RMW is granted; drop it when that
+  // hart lowers bus_lock (its write beat has committed).
+  always_ff @(posedge clk) begin
+    if (rst) begin
+      lock_held <= 1'b0;
+      lock_hart <= '0;
+    end else if (!lock_held) begin
+      if (|gnt && h_bus_lock[sel_idx]) begin
+        lock_held <= 1'b1;
+        lock_hart <= sel_idx;
+      end
+    end else if (!h_bus_lock[lock_hart]) begin
+      lock_held <= 1'b0;
+    end
   end
 
   // advance the round-robin pointer past the granted hart after a grant, so the
@@ -312,6 +353,22 @@ module meru_soc
 
   // a read of the mailbox consumes the doorbell
   wire mbox_read = sel_re & in_smp & (smp_off == 4'h8);
+
+  // ==========================================================================
+  // Write snoop — broadcast every committed DRAM write to the OTHER harts so
+  // that each hart's own LR.W reservation (the standard RV32A pair lives
+  // inside meru_core, not in the reservation unit above) is invalidated when
+  // somebody else writes the reserved word.  The writing hart is masked out:
+  // its own store already clears its reservation in the core.
+  // ==========================================================================
+  wire            wr_commit = in_dram & (amo_writes | sel_we);
+  wire [XLEN-1:0] wr_addr   = amo_writes ? sel_amo_addr : sel_addr;
+  generate
+    for (gi = 0; gi < NH; gi = gi + 1) begin : g_snoop
+      assign h_snoop_we  [gi] = wr_commit && (sel_idx != gi[HSEL_W-1:0]);
+      assign h_snoop_addr[gi] = wr_addr;
+    end
+  endgenerate
 
   logic            tohost_we_r;
   logic [XLEN-1:0] tohost_r;

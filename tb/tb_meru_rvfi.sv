@@ -78,6 +78,7 @@ module tb_meru_rvfi
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
     .dmem_be(dmem_be), .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
     .dmem_gnt(1'b1),
+    .bus_lock(), .snoop_we(1'b0), .snoop_addr(32'h0),
     .amo_req(amo_req), .amo_op(amo_op), .amo_addr(amo_addr),
     .amo_wdata(amo_wdata), .amo_rdata(amo_rdata_r), .amo_gnt(amo_gnt_r),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
