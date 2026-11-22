@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parse benchmark logs and generate markdown report for Surya."""
+"""Parse benchmark logs and generate markdown report for MIST-EP2."""
 
 import argparse
 import os
