@@ -12,7 +12,7 @@
 # hold and that they are load-bearing.
 set -uo pipefail
 cd "$(dirname "$0")"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 VERILATOR="${VERILATOR:-verilator}"
 
 # toolchain auto-detection

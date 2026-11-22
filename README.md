@@ -153,8 +153,8 @@ MIST-EP3/
 ├── rtl/                        # Synthesizable SystemVerilog RTL (UNTOUCHED)
 │   ├── mist_ep3_core.sv            # Top-level RV32IMA multi-cycle tiled hart
 │   └── mist_ep3_soc.sv             # SMP SoC with multi-hart arbiter & atomics
-├── shared/                     # Shared Gandiva datapath cells (UNTOUCHED)
-│   ├── gandiva/rtl/            # ALU, MULDIV, Register File, ImmGen, RVC
+├── shared/                     # Shared Three-SIPP-ESR datapath cells (UNTOUCHED)
+│   ├── three_sipp_esr/rtl/            # ALU, MULDIV, Register File, ImmGen, RVC
 │   └── sw/                     # Shared crt0, linker scripts, and bin2hex
 ├── bench/                      # Verilator Bare-Metal Benchmarking Framework
 │   ├── verilator/              # Cycle-accurate bench_top wrapper & C++ harness

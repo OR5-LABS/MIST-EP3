@@ -1,5 +1,5 @@
 // ============================================================================
-// mist_ep3_soc.sv — "MIST-EP3" (Mount MIST-EP3, the cosmic axis): the AstraV family's
+// mist_ep3_soc.sv — "MIST-EP3" (Mount MIST-EP3, the cosmic axis): the OR5 family's
 // genuinely MULTI-CORE / SMP-server node.
 //
 // This is a real SMP substrate, not a single-hart bring-up:

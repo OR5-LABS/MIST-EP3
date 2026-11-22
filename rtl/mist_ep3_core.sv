@@ -1,10 +1,10 @@
 // ============================================================================
-// mist_ep3_core.sv — "MIST-EP3" hart: a DISTINCT RV32IM core for the AstraV family's
+// mist_ep3_core.sv — "MIST-EP3" hart: a DISTINCT RV32IM core for the OR5 family's
 // multi-core / server class.  (Design ideas — a tiled hart sharing one memory
 // system with hardware atomics — are drawn from Rocket's multi-tile SMP layout;
 // 100% original RTL, no copied structures.)
 //
-// This is NOT gandiva_core.  Where gandiva is a 5-stage in-order pipeline,
+// This is NOT gandiva_core.  Where three_sipp_esr is a 5-stage in-order pipeline,
 // MIST-EP3's hart is a compact MULTI-CYCLE state machine — the natural shape for a
 // tile that must arbitrate for a shared bus one transaction at a time:
 //
@@ -635,7 +635,7 @@ module mist_ep3_core
           a_q   <= rf_rd1;
           b_q   <= rf_rd2;
           // RVFI: latch source addrs/values (all instrs expose rs1/rs2 fields;
-          // that mirrors the reference gandiva RVFI, which reports the decoded
+          // that mirrors the reference three_sipp_esr RVFI, which reports the decoded
           // register operands regardless of whether the op consumes them).
           rvfi_rs1a_q <= rs1;
           rvfi_rs2a_q <= rs2;

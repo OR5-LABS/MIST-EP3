@@ -3,7 +3,7 @@
 # Exits non-zero if the build fails or the testbench does not report PASS.
 set -uo pipefail
 cd "$(dirname "$0")"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 VERILATOR="${VERILATOR:-verilator}"
 
 # toolchain auto-detection
