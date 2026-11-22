@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# run_isa.sh — build & run the OFFICIAL riscv-tests ISA suites on Meru.
+# run_isa.sh — build & run the OFFICIAL riscv-tests ISA suites on Meru under Verilator.
 #
 #   ./run_isa.sh                 # rv32ui + rv32um + rv32ua
 #   ./run_isa.sh rv32um          # one or more suites
@@ -15,16 +15,29 @@
 # ============================================================================
 set -uo pipefail
 cd "$(dirname "$0")"
-IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
 G=shared/gandiva/rtl
-TC="${RISCV_TC:-$(dirname "$(command -v riscv-none-elf-gcc || echo /opt/riscv/bin/riscv-none-elf-gcc)")}"
-GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
+VERILATOR="${VERILATOR:-verilator}"
+
+# toolchain auto-detection
+if [ -z "${RISCV_GCC:-}" ]; then
+  for cand in riscv64-unknown-elf-gcc riscv-none-elf-gcc riscv64-elf-gcc riscv32-unknown-elf-gcc; do
+    if command -v "$cand" >/dev/null 2>&1; then
+      RISCV_GCC="$cand"
+      break
+    fi
+  done
+fi
+GCC="${RISCV_GCC:-riscv-none-elf-gcc}"
+PREFIX="${GCC%gcc}"
+OBJCOPY="${PREFIX}objcopy"
+PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
+
 RT=third_party/riscv-tests
 BUILD=build/isa
-MARCH="${MARCH:-rv32ima_zicsr}"
+MARCH="${MARCH:-rv32ima}"
 MEM_BYTES=32768                     # IMEM/DRAM size in tb_meru_isa.sv
 DIRS="${*:-rv32ui rv32um rv32ua}"
-mkdir -p "$BUILD" sim
+mkdir -p "$BUILD" sim build/test-logs
 
 # ---------------------------------------------------------------------------
 # Tests that cannot run on this core/SoC.  They are reported as SKIP with the
@@ -38,13 +51,15 @@ skip_reason() {
 }
 
 echo "Building Meru ISA testbench (single-hart meru_soc)..."
-if ! "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_meru_isa \
-      "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-      "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-      rtl/meru_core.sv rtl/meru_soc.sv tb/tb_meru_isa.sv > "$BUILD/iverilog.log" 2>&1; then
-  grep -viE "sorry|warning" "$BUILD/iverilog.log" || true
-  echo "ERROR: iverilog could not build sim/tb_meru_isa"
-  exit 1
+if [ ! -x sim/Vtb_meru_isa ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_meru_isa ] || [ rtl/meru_core.sv -nt sim/Vtb_meru_isa ] || [ rtl/meru_soc.sv -nt sim/Vtb_meru_isa ] || [ tb/tb_meru_isa.sv -nt sim/Vtb_meru_isa ]; then
+  if ! "$VERILATOR" --binary --timing -Wno-fatal -I"$G" -Irtl \
+        "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
+        "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+        rtl/meru_core.sv rtl/meru_soc.sv tb/tb_meru_isa.sv -o ../sim/Vtb_meru_isa > "$BUILD/verilator.log" 2>&1; then
+    cat "$BUILD/verilator.log" || true
+    echo "ERROR: verilator could not build sim/Vtb_meru_isa"
+    exit 1
+  fi
 fi
 
 pass=0; fail=0; skip=0; failed=""
@@ -69,8 +84,8 @@ for d in $DIRS; do
       printf '  %-18s FAIL  (image %s bytes > %s bytes of memory)\n' "$name" "$sz" "$MEM_BYTES"
       fail=$((fail+1)); failed="$failed $name(size)"; continue
     fi
-    python shared/sw/bin2hex.py "$BUILD/$name.bin" "$BUILD/$name.hex" > /dev/null
-    out=$("$VVP" sim/tb_meru_isa "+HEX=$(pwd)/$BUILD/$name.hex" 2>&1)
+    "$PYTHON" shared/sw/bin2hex.py "$BUILD/$name.bin" "$BUILD/$name.hex" > /dev/null
+    out=$(./sim/Vtb_meru_isa "+HEX=$(pwd)/$BUILD/$name.hex" 2>&1)
     echo "$out" > "$BUILD/$name.log"
     res=$(echo "$out" | grep -a "RESULT:" | head -1)
     if [ "$res" = "RESULT: PASS" ]; then
