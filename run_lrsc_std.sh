@@ -9,7 +9,7 @@
 # counter to be exactly 4*ITERS.
 set -uo pipefail
 cd "$(dirname "$0")"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 VERILATOR="${VERILATOR:-verilator}"
 
 # toolchain auto-detection
