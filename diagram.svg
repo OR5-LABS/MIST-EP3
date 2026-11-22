@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" font-family="Helvetica, Arial, sans-serif" font-size="14">
+<defs>
+<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d62828"/></marker>
+<marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d3557"/></marker>
+<marker id="teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a9d8f"/></marker>
+</defs>
+<rect width="960" height="460" fill="#ffffff"/>
+<text transform="translate(30 230) rotate(-90)" text-anchor="middle" font-size="24" font-weight="bold" fill="#111">MIST-EP3 (RV32IMA Multi-Core SMP)</text>
+<g transform="translate(35 0)">
+
+<!-- Left Half: Multi-Cycle Hart FSM -->
+<g transform="translate(10 10)">
+  <rect width="470" height="430" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="235" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">MIST-EP3 Hart Microarchitecture</text>
+
+  <!-- Return arcs -->
+  <path d="M380 95 V55 H50 V150" fill="none" stroke="#d62828" stroke-width="2" marker-end="url(#r)"/>
+  <text x="210" y="50" text-anchor="middle" font-size="11" fill="#d62828" font-weight="bold">MEM / AMO / MD done → WB → FETCH</text>
+
+  <!-- States -->
+  <g transform="translate(25 150)">
+    <rect width="90" height="55" rx="6" fill="#e8f4f8" stroke="#1d3557" stroke-width="2"/>
+    <text x="45" y="26" text-anchor="middle" font-weight="bold" fill="#1d3557">FETCH</text>
+    <text x="45" y="44" text-anchor="middle" font-size="10" fill="#555">RVC Expand</text>
+  </g>
+
+  <line x1="115" y1="177" x2="155" y2="177" stroke="#111" stroke-width="2" marker-end="url(#k)"/>
+
+  <g transform="translate(155 150)">
+    <rect width="90" height="55" rx="6" fill="#e8f4f8" stroke="#1d3557" stroke-width="2"/>
+    <text x="45" y="26" text-anchor="middle" font-weight="bold" fill="#1d3557">EXEC</text>
+    <text x="45" y="44" text-anchor="middle" font-size="10" fill="#555">ALU &amp; Atomics</text>
+  </g>
+
+  <!-- Branches to MEM / AMO / MD -->
+  <line x1="245" y1="165" x2="305" y2="105" stroke="#111" stroke-width="2" marker-end="url(#k)"/>
+  <g transform="translate(305 75)">
+    <rect width="115" height="50" rx="6" fill="#fdf0ed" stroke="#d62828" stroke-width="2"/>
+    <text x="57" y="22" text-anchor="middle" font-weight="bold" fill="#d62828">MEM</text>
+    <text x="57" y="38" text-anchor="middle" font-size="10" fill="#777">LOAD / STORE (2-beat)</text>
+  </g>
+
+  <line x1="245" y1="177" x2="305" y2="177" stroke="#111" stroke-width="2" marker-end="url(#k)"/>
+  <g transform="translate(305 152)">
+    <rect width="115" height="50" rx="6" fill="#fdf0ed" stroke="#d62828" stroke-width="2"/>
+    <text x="57" y="22" text-anchor="middle" font-weight="bold" fill="#d62828">AMO / RMW</text>
+    <text x="57" y="38" text-anchor="middle" font-size="10" fill="#777">LR/SC &amp; Bus Lock</text>
+  </g>
+
+  <line x1="245" y1="190" x2="305" y2="250" stroke="#111" stroke-width="2" marker-end="url(#k)"/>
+  <g transform="translate(305 228)">
+    <rect width="115" height="50" rx="6" fill="#fdf0ed" stroke="#d62828" stroke-width="2"/>
+    <text x="57" y="22" text-anchor="middle" font-weight="bold" fill="#d62828">MD</text>
+    <text x="57" y="38" text-anchor="middle" font-size="10" fill="#777">Iterative Mul/Div</text>
+  </g>
+
+  <!-- S_WB -->
+  <line x1="420" y1="100" x2="445" y2="100" stroke="#111" stroke-width="2"/>
+  <line x1="420" y1="177" x2="445" y2="177" stroke="#111" stroke-width="2"/>
+  <line x1="420" y1="250" x2="445" y2="250" stroke="#111" stroke-width="2"/>
+  <line x1="445" y1="100" x2="445" y2="335" stroke="#111" stroke-width="2"/>
+  <line x1="445" y1="335" x2="250" y2="335" stroke="#111" stroke-width="2" marker-end="url(#k)"/>
+
+  <g transform="translate(155 310)">
+    <rect width="95" height="50" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+    <text x="47" y="24" text-anchor="middle" font-weight="bold" fill="#16a34a">S_WB</text>
+    <text x="47" y="40" text-anchor="middle" font-size="10" fill="#555">Writeback / Retire</text>
+  </g>
+
+  <path d="M155 335 H70 V205" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#k)"/>
+</g>
+
+<!-- Right Half: SMP Multi-Hart Node & Interconnect -->
+<g transform="translate(500 10)">
+  <rect width="410" height="430" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="205" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">Multi-Hart Shared Interconnect</text>
+
+  <!-- 4 Harts -->
+  <g transform="translate(20 50)">
+    <rect width="75" height="45" rx="5" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="37" y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Hart 0</text>
+    <text x="37" y="38" text-anchor="middle" font-size="10" fill="#555">Tile 0</text>
+  </g>
+  <g transform="translate(115 50)">
+    <rect width="75" height="45" rx="5" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="37" y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Hart 1</text>
+    <text x="37" y="38" text-anchor="middle" font-size="10" fill="#555">Tile 1</text>
+  </g>
+  <g transform="translate(210 50)">
+    <rect width="75" height="45" rx="5" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="37" y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Hart 2</text>
+    <text x="37" y="38" text-anchor="middle" font-size="10" fill="#555">Tile 2</text>
+  </g>
+  <g transform="translate(305 50)">
+    <rect width="75" height="45" rx="5" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="37" y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Hart 3</text>
+    <text x="37" y="38" text-anchor="middle" font-size="10" fill="#555">Tile 3</text>
+  </g>
+
+  <!-- Crossbar / Arbiter -->
+  <g transform="translate(20 120)">
+    <rect width="360" height="65" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="180" y="26" text-anchor="middle" font-size="13" font-weight="bold" fill="#b45309">Round-Robin Bus Arbiter &amp; Atomic Unit</text>
+    <text x="180" y="46" text-anchor="middle" font-size="11" fill="#78350f">Single-Master Grant · Bus Lock · Atomic Serialization</text>
+  </g>
+
+  <line x1="57" y1="95" x2="57" y2="120" stroke="#0284c7" stroke-width="2"/>
+  <line x1="152" y1="95" x2="152" y2="120" stroke="#0284c7" stroke-width="2"/>
+  <line x1="247" y1="95" x2="247" y2="120" stroke="#0284c7" stroke-width="2"/>
+  <line x1="342" y1="95" x2="342" y2="120" stroke="#0284c7" stroke-width="2"/>
+
+  <!-- LR/SC Snooping Reservation Unit -->
+  <g transform="translate(20 205)">
+    <rect width="360" height="60" rx="6" fill="#f3e8ff" stroke="#9333ea" stroke-width="2"/>
+    <text x="180" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#7e22ce">LR/SC Reservation &amp; Snooping Logic</text>
+    <text x="180" y="44" text-anchor="middle" font-size="11" fill="#581c87">Per-Hart {valid, addr} · Store-Invalidation Snooping</text>
+  </g>
+
+  <line x1="200" y1="185" x2="200" y2="205" stroke="#d97706" stroke-width="2"/>
+
+  <!-- Shared Memory Subsystem -->
+  <g transform="translate(20 285)">
+    <rect width="360" height="120" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+    <text x="180" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e293b">Shared Physical Memory Aperture</text>
+    
+    <g transform="translate(15 35)">
+      <rect width="100" height="30" rx="4" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+      <text x="50" y="20" text-anchor="middle" font-size="10" fill="#334155">IMEM @ 0x0</text>
+    </g>
+    <g transform="translate(130 35)">
+      <rect width="100" height="30" rx="4" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+      <text x="50" y="20" text-anchor="middle" font-size="10" fill="#334155">Mailbox @ 0x1000</text>
+    </g>
+    <g transform="translate(245 35)">
+      <rect width="100" height="30" rx="4" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+      <text x="50" y="20" text-anchor="middle" font-size="10" fill="#334155">tohost @ 0x2000</text>
+    </g>
+    <g transform="translate(15 75)">
+      <rect width="330" height="32" rx="4" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+      <text x="165" y="21" text-anchor="middle" font-size="11" font-weight="bold" fill="#334155">Shared DRAM @ 0x8000_0000 (Multi-Hart Coherent Data)</text>
+    </g>
+  </g>
+
+  <line x1="200" y1="265" x2="200" y2="285" stroke="#9333ea" stroke-width="2"/>
+</g>
+
+</g>
+</svg>
