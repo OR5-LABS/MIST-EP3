@@ -1,9 +1,9 @@
-# meru_lrsc_std.S — 4-HART stress for the STANDARD RV32A LR.W / SC.W pair.
+# mist_ep3_lrsc_std.S — 4-HART stress for the STANDARD RV32A LR.W / SC.W pair.
 #
-# Same shape as meru_smp4.S, but it uses the standard RISC-V atomics that
-# meru_core implements over the ordinary data bus (lr.w / sc.w / amoadd.w)
-# instead of Meru's custom-0 MLR / MSC / MADD instructions, which are serviced
-# by the reservation unit inside meru_soc.
+# Same shape as mist_ep3_smp4.S, but it uses the standard RISC-V atomics that
+# mist_ep3_core implements over the ordinary data bus (lr.w / sc.w / amoadd.w)
+# instead of MIST-EP3's custom-0 MLR / MSC / MADD instructions, which are serviced
+# by the reservation unit inside mist_ep3_soc.
 #
 # All FOUR harts increment ONE shared counter in DRAM exactly ITERS times with
 # an LR.W/SC.W loop.  The RISC-V spec requires an SC.W to fail if another hart
@@ -12,10 +12,10 @@
 # another hart's write, two harts read the same value, both SCs succeed and the
 # total comes out short — which is exactly what this program detects.
 #
-# Hart identity comes from the custom MHART instruction (Meru has no CSRs):
+# Hart identity comes from the custom MHART instruction (MIST-EP3 has no CSRs):
 #   MHART x5   (rd=5, f3=100, rs1=0, rs2=0) = 0x0000428B
 #
-# Shared DRAM layout (same as meru_smp4.S so tb_meru_smp4 reports it):
+# Shared DRAM layout (same as mist_ep3_smp4.S so tb_mist_ep3_smp4 reports it):
 #   0x80000300  counter  (LR/SC increment target; starts 0, tb-zeroed)
 #   0x80000310  done     (barrier: each hart amoadd.w's 1 when finished)
 #

@@ -1,5 +1,5 @@
 // =============================================================================
-// bench_top.sv — Benchmark SoC wrapper for Verilator (Meru RV32IMA Core).
+// bench_top.sv — Benchmark SoC wrapper for Verilator (MIST-EP3 RV32IMA Core).
 // =============================================================================
 `include "gandiva_pkg.sv"
 
@@ -37,7 +37,7 @@ module bench_top
   logic            retire_rd_we;
   logic [4:0]      retire_rd;
 
-  meru_core #(
+  mist_ep3_core #(
     .HART_ID(32'h0),
     .RESET_PC(32'h0)
   ) u_core (

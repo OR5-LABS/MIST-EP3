@@ -151,8 +151,8 @@ make bench
 ```
 MIST-EP3/
 ├── rtl/                        # Synthesizable SystemVerilog RTL (UNTOUCHED)
-│   ├── meru_core.sv            # Top-level RV32IMA multi-cycle tiled hart
-│   └── meru_soc.sv             # SMP SoC with multi-hart arbiter & atomics
+│   ├── mist_ep3_core.sv            # Top-level RV32IMA multi-cycle tiled hart
+│   └── mist_ep3_soc.sv             # SMP SoC with multi-hart arbiter & atomics
 ├── shared/                     # Shared Gandiva datapath cells (UNTOUCHED)
 │   ├── gandiva/rtl/            # ALU, MULDIV, Register File, ImmGen, RVC
 │   └── sw/                     # Shared crt0, linker scripts, and bin2hex
@@ -164,11 +164,11 @@ MIST-EP3/
 │   ├── results/mist_ep3/       # Execution logs and performance reports
 │   └── Makefile                # Benchmark harness build rules
 ├── tb/                         # Simulation testbenches
-│   ├── tb_meru.sv              # Dual-hart SMP directed smoke harness
-│   ├── tb_meru_smp4.sv         # Quad-hart LR/SC atomic increment stress harness
-│   ├── tb_meru_isa.sv          # Berkeley riscv-tests SoC test harness
-│   ├── tb_meru_debug.sv        # RISC-V Debug Module test harness
-│   └── tb_meru_rvfi.sv         # RVFI formal retirement check harness
+│   ├── tb_mist_ep3.sv              # Dual-hart SMP directed smoke harness
+│   ├── tb_mist_ep3_smp4.sv         # Quad-hart LR/SC atomic increment stress harness
+│   ├── tb_mist_ep3_isa.sv          # Berkeley riscv-tests SoC test harness
+│   ├── tb_mist_ep3_debug.sv        # RISC-V Debug Module test harness
+│   └── tb_mist_ep3_rvfi.sv         # RVFI formal retirement check harness
 ├── tests/                      # Regression harnesses and baseline verdicts
 │   └── expected.txt            # Golden verification output reference
 ├── build.sh                    # Verilator-based 2-hart SMP smoke runner

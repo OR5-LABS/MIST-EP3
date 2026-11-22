@@ -1,13 +1,13 @@
 // ============================================================================
-// tb_meru_rvfi.sv — self-checking RVFI testbench for the multi-cycle Meru hart.
-//   vvp sim/tb_meru_rvfi +IMEM=programs/build/meru_rvfi.hex
+// tb_mist_ep3_rvfi.sv — self-checking RVFI testbench for the multi-cycle MIST-EP3 hart.
+//   vvp sim/tb_mist_ep3_rvfi +IMEM=programs/build/mist_ep3_rvfi.hex
 //
-// Meru's SoC (meru_soc.sv) is a dual-hart SMP node whose retire trace is
+// MIST-EP3's SoC (mist_ep3_soc.sv) is a dual-hart SMP node whose retire trace is
 // shaped for the atomic/mailbox smoke.  For a clean SINGLE-CHANNEL RVFI check
-// we instantiate ONE meru_core directly against a flat RAM (grant tied high,
-// AMO bus emulated) — exactly the way compliance_soc.sv drives Meru — and run a
-// directed single-hart program (meru_rvfi.S) that exercises ALU/branch/jump/
-// load/store retirements.  Meru retires one instruction at a time (its FSM
+// we instantiate ONE mist_ep3_core directly against a flat RAM (grant tied high,
+// AMO bus emulated) — exactly the way compliance_soc.sv drives MIST-EP3 — and run a
+// directed single-hart program (mist_ep3_rvfi.S) that exercises ALU/branch/jump/
+// load/store retirements.  MIST-EP3 retires one instruction at a time (its FSM
 // commits in S_WB), so one RVFI channel is complete.
 //
 // Checked invariants (riscv-formal core set) on every rvfi_valid:
@@ -23,7 +23,7 @@
 `timescale 1ns/1ps
 `include "gandiva_pkg.sv"
 
-module tb_meru_rvfi
+module tb_mist_ep3_rvfi
   import gandiva_pkg::*;
 ;
   localparam int AW = 15;                 // 2^15 words = 128KB flat RAM
@@ -52,7 +52,7 @@ module tb_meru_rvfi
   assign dmem_rdata = ram[dmem_idx];
 
   // AMO bus: idle for this directed program; grant immediately so the core can
-  // never stall if it were exercised (mirrors compliance_soc's meru block).
+  // never stall if it were exercised (mirrors compliance_soc's mist_ep3 block).
   wire        amo_req; wire [2:0] amo_op;
   wire [31:0] amo_addr, amo_wdata;
   wire        amo_gnt_r   = amo_req;
@@ -72,7 +72,7 @@ module tb_meru_rvfi
   // ---- retire trace (unused here but part of the port list) ----------------
   wire        rv; wire [31:0] rpc, rins, rval; wire rwe; wire [4:0] rrd;
 
-  meru_core #(.RESET_PC(32'h0)) u_core (
+  mist_ep3_core #(.RESET_PC(32'h0)) u_core (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),

@@ -78,17 +78,17 @@ VERILATOR_SV := \
     shared/gandiva/rtl/gandiva_muldiv.sv \
     shared/gandiva/rtl/gandiva_immgen.sv \
     shared/gandiva/rtl/gandiva_rvc.sv \
-    rtl/meru_core.sv \
+    rtl/mist_ep3_core.sv \
     bench/verilator/bench_top.sv
 
 VERILATOR_CPP := verilator/main.cpp
 
 SIM_BIN := $(V_BUILD_DIR)/Vbench_top
 
-.PHONY: verilator verilator-mist_ep3 verilator-meru
+.PHONY: verilator verilator-mist_ep3 verilator-mist_ep3
 verilator: $(SIM_BIN)
 verilator-mist_ep3: $(SIM_BIN)
-verilator-meru: $(SIM_BIN)
+verilator-mist_ep3: $(SIM_BIN)
 
 $(SIM_BIN): $(VERILATOR_SV:%=$(ROOT_DIR)/%) $(BENCH_DIR)/$(VERILATOR_CPP) | $(SIM_DIR)
 	@echo "[VERILATOR] Building MIST-EP3 simulation model..."
@@ -198,27 +198,27 @@ $(DHRYSTONE_ELF): $(DHRYSTONE_SRCS) $(CRT0)
 # ---- Run Targets ------------------------------------------------------------
 TIMEOUT_CYCLES ?= 2000000000
 
-.PHONY: run-coremark run-mist_ep3-coremark run-meru-coremark
+.PHONY: run-coremark run-mist_ep3-coremark run-mist_ep3-coremark
 run-coremark: run-mist_ep3-coremark
-run-meru-coremark: run-mist_ep3-coremark
+run-mist_ep3-coremark: run-mist_ep3-coremark
 run-mist_ep3-coremark: $(SIM_BIN) $(COREMARK_HEX) | $(MIST_EP3_RESULTS) $(RESULTS_DIR)
 	@echo "[RUN/MIST-EP3] CoreMark..."
 	set -o pipefail; $(SIM_BIN) --hex $(COREMARK_HEX) --name coremark \
 	    --max-cycles $(TIMEOUT_CYCLES) \
 	    | tee $(MIST_EP3_RESULTS)/coremark.log
 
-.PHONY: run-dhrystone run-mist_ep3-dhrystone run-meru-dhrystone
+.PHONY: run-dhrystone run-mist_ep3-dhrystone run-mist_ep3-dhrystone
 run-dhrystone: run-mist_ep3-dhrystone
-run-meru-dhrystone: run-mist_ep3-dhrystone
+run-mist_ep3-dhrystone: run-mist_ep3-dhrystone
 run-mist_ep3-dhrystone: $(SIM_BIN) $(DHRYSTONE_HEX) | $(MIST_EP3_RESULTS) $(RESULTS_DIR)
 	@echo "[RUN/MIST-EP3] Dhrystone..."
 	set -o pipefail; $(SIM_BIN) --hex $(DHRYSTONE_HEX) --name dhrystone \
 	    --max-cycles $(TIMEOUT_CYCLES) \
 	    | tee $(MIST_EP3_RESULTS)/dhrystone.log
 
-.PHONY: run-mist_ep3 run-meru run-all
+.PHONY: run-mist_ep3 run-mist_ep3 run-all
 run-mist_ep3: run-mist_ep3-coremark run-mist_ep3-dhrystone
-run-meru: run-mist_ep3
+run-mist_ep3: run-mist_ep3
 run-all: run-mist_ep3
 
 $(RESULTS_DIR):

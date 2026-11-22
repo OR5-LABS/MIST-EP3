@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # ============================================================================
-# run_isa.sh — build & run the OFFICIAL riscv-tests ISA suites on Meru under Verilator.
+# run_isa.sh — build & run the OFFICIAL riscv-tests ISA suites on MIST-EP3 under Verilator.
 #
 #   ./run_isa.sh                 # rv32ui + rv32um + rv32ua
 #   ./run_isa.sh rv32um          # one or more suites
 #
 # The tests come from third_party/riscv-tests (upstream sources, unmodified).
-# isa/riscv_test.h is Meru's own bare-metal environment for them and isa/link.ld
-# lays each image out contiguously at 0x8000_0000; tb/tb_meru_isa.sv loads that
-# image into both memories of a single-hart meru_soc and watches tohost.
+# isa/riscv_test.h is MIST-EP3's own bare-metal environment for them and isa/link.ld
+# lays each image out contiguously at 0x8000_0000; tb/tb_mist_ep3_isa.sv loads that
+# image into both memories of a single-hart mist_ep3_soc and watches tohost.
 #
 # Prints one line per test (PASS / FAIL / SKIP), a total, and exits non-zero if
 # any test fails, fails to build, or if no test ran at all.
@@ -35,7 +35,7 @@ PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
 RT=third_party/riscv-tests
 BUILD=build/isa
 MARCH="${MARCH:-rv32ima}"
-MEM_BYTES=32768                     # IMEM/DRAM size in tb_meru_isa.sv
+MEM_BYTES=32768                     # IMEM/DRAM size in tb_mist_ep3_isa.sv
 DIRS="${*:-rv32ui rv32um rv32ua}"
 mkdir -p "$BUILD" sim build/test-logs
 
@@ -45,19 +45,19 @@ mkdir -p "$BUILD" sim build/test-logs
 # ---------------------------------------------------------------------------
 skip_reason() {
   case "$1" in
-    fence_i) echo "self-modifying code (Zifencei): meru_soc's IMEM fetch port is read-only, so a store cannot change the instruction stream" ;;
+    fence_i) echo "self-modifying code (Zifencei): mist_ep3_soc's IMEM fetch port is read-only, so a store cannot change the instruction stream" ;;
     *)       echo "" ;;
   esac
 }
 
-echo "Building Meru ISA testbench (single-hart meru_soc)..."
-if [ ! -x sim/Vtb_meru_isa ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_meru_isa ] || [ rtl/meru_core.sv -nt sim/Vtb_meru_isa ] || [ rtl/meru_soc.sv -nt sim/Vtb_meru_isa ] || [ tb/tb_meru_isa.sv -nt sim/Vtb_meru_isa ]; then
+echo "Building MIST-EP3 ISA testbench (single-hart mist_ep3_soc)..."
+if [ ! -x sim/Vtb_mist_ep3_isa ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_mist_ep3_isa ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_isa ] || [ rtl/mist_ep3_soc.sv -nt sim/Vtb_mist_ep3_isa ] || [ tb/tb_mist_ep3_isa.sv -nt sim/Vtb_mist_ep3_isa ]; then
   if ! "$VERILATOR" --binary --timing -Wno-fatal -I"$G" -Irtl \
         "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
         "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-        rtl/meru_core.sv rtl/meru_soc.sv tb/tb_meru_isa.sv -o ../sim/Vtb_meru_isa > "$BUILD/verilator.log" 2>&1; then
+        rtl/mist_ep3_core.sv rtl/mist_ep3_soc.sv tb/tb_mist_ep3_isa.sv -o ../sim/Vtb_mist_ep3_isa > "$BUILD/verilator.log" 2>&1; then
     cat "$BUILD/verilator.log" || true
-    echo "ERROR: verilator could not build sim/Vtb_meru_isa"
+    echo "ERROR: verilator could not build sim/Vtb_mist_ep3_isa"
     exit 1
   fi
 fi
@@ -85,7 +85,7 @@ for d in $DIRS; do
       fail=$((fail+1)); failed="$failed $name(size)"; continue
     fi
     "$PYTHON" shared/sw/bin2hex.py "$BUILD/$name.bin" "$BUILD/$name.hex" > /dev/null
-    out=$(./sim/Vtb_meru_isa "+HEX=$(pwd)/$BUILD/$name.hex" 2>&1)
+    out=$(./sim/Vtb_mist_ep3_isa "+HEX=$(pwd)/$BUILD/$name.hex" 2>&1)
     echo "$out" > "$BUILD/$name.log"
     res=$(echo "$out" | grep -a "RESULT:" | head -1)
     if [ "$res" = "RESULT: PASS" ]; then
@@ -98,7 +98,7 @@ for d in $DIRS; do
 done
 
 echo "============================================================"
-echo "riscv-tests on Meru: $pass passed, $fail failed, $skip skipped of $((pass+fail+skip))"
+echo "riscv-tests on MIST-EP3: $pass passed, $fail failed, $skip skipped of $((pass+fail+skip))"
 if [ -n "$failed" ]; then echo "failing:$failed"; exit 1; fi
 if [ "$pass" -eq 0 ]; then echo "ERROR: no test ran"; exit 1; fi
 exit 0

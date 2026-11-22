@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # run_lrsc_std.sh — build & run the 4-hart STANDARD RV32A (lr.w/sc.w) stress.
 #
-# meru_smp4.S exercises the custom MLR/MSC pair, whose reservations live in
-# meru_soc.  This script exercises the standard RV32A lr.w/sc.w pair, which
-# meru_core implements itself over the ordinary data bus, across four harts on
-# one shared counter (programs/meru_lrsc_std.S) — the cross-hart invalidation
-# case.  Runs on the existing 4-hart tb (tb_meru_smp4.sv); PASS needs the final
+# mist_ep3_smp4.S exercises the custom MLR/MSC pair, whose reservations live in
+# mist_ep3_soc.  This script exercises the standard RV32A lr.w/sc.w pair, which
+# mist_ep3_core implements itself over the ordinary data bus, across four harts on
+# one shared counter (programs/mist_ep3_lrsc_std.S) — the cross-hart invalidation
+# case.  Runs on the existing 4-hart tb (tb_mist_ep3_smp4.sv); PASS needs the final
 # counter to be exactly 4*ITERS.
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -30,25 +30,25 @@ mkdir -p sim programs/build build/test-logs
 
 set -e
 "$GCC" -march=rv32ima -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
-  -T shared/sw/link.ld programs/meru_lrsc_std.S -o programs/build/meru_lrsc_std.elf
-"$OBJCOPY" -O binary -j .text programs/build/meru_lrsc_std.elf programs/build/meru_lrsc_std.bin
-"$PYTHON" shared/sw/bin2hex.py programs/build/meru_lrsc_std.bin programs/build/meru_lrsc_std.hex
+  -T shared/sw/link.ld programs/mist_ep3_lrsc_std.S -o programs/build/mist_ep3_lrsc_std.elf
+"$OBJCOPY" -O binary -j .text programs/build/mist_ep3_lrsc_std.elf programs/build/mist_ep3_lrsc_std.bin
+"$PYTHON" shared/sw/bin2hex.py programs/build/mist_ep3_lrsc_std.bin programs/build/mist_ep3_lrsc_std.hex
 set +e
 
-echo "Building Meru SoC (4-hart) for the standard-atomics stress..."
-if [ ! -x sim/Vtb_meru_smp4 ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_meru_smp4 ] || [ rtl/meru_core.sv -nt sim/Vtb_meru_smp4 ] || [ rtl/meru_soc.sv -nt sim/Vtb_meru_smp4 ] || [ tb/tb_meru_smp4.sv -nt sim/Vtb_meru_smp4 ]; then
+echo "Building MIST-EP3 SoC (4-hart) for the standard-atomics stress..."
+if [ ! -x sim/Vtb_mist_ep3_smp4 ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_mist_ep3_smp4 ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_smp4 ] || [ rtl/mist_ep3_soc.sv -nt sim/Vtb_mist_ep3_smp4 ] || [ tb/tb_mist_ep3_smp4.sv -nt sim/Vtb_mist_ep3_smp4 ]; then
   if ! "$VERILATOR" --binary --timing -Wno-fatal -I"$G" -Irtl \
         "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
         "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-        rtl/meru_core.sv rtl/meru_soc.sv tb/tb_meru_smp4.sv -o ../sim/Vtb_meru_smp4 > build/test-logs/lrsc_std.verilator.log 2>&1; then
+        rtl/mist_ep3_core.sv rtl/mist_ep3_soc.sv tb/tb_mist_ep3_smp4.sv -o ../sim/Vtb_mist_ep3_smp4 > build/test-logs/lrsc_std.verilator.log 2>&1; then
     cat build/test-logs/lrsc_std.verilator.log || true
-    echo "ERROR: verilator could not build sim/Vtb_meru_smp4"; exit 1
+    echo "ERROR: verilator could not build sim/Vtb_mist_ep3_smp4"; exit 1
   fi
 fi
 
-echo "Running Meru 4-hart standard lr.w/sc.w stress..."
-out=$(./sim/Vtb_meru_smp4 "+IMEM=$(pwd)/programs/build/meru_lrsc_std.hex" 2>&1)
+echo "Running MIST-EP3 4-hart standard lr.w/sc.w stress..."
+out=$(./sim/Vtb_mist_ep3_smp4 "+IMEM=$(pwd)/programs/build/mist_ep3_lrsc_std.hex" 2>&1)
 echo "$out"
-echo "$out" | grep -qa "\[TB\] PASS" || { echo "ERROR: no passing verdict from tb_meru_smp4"; exit 1; }
+echo "$out" | grep -qa "\[TB\] PASS" || { echo "ERROR: no passing verdict from tb_mist_ep3_smp4"; exit 1; }
 echo "$out" | grep -qaE "\[TB\] (FAIL|TIMEOUT)|ERROR" && { echo "ERROR: testbench reported a problem"; exit 1; }
 exit 0

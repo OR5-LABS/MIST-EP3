@@ -1,18 +1,18 @@
 // ============================================================================
-// meru_soc.sv — "Meru" (Mount Meru, the cosmic axis): the AstraV family's
+// mist_ep3_soc.sv — "MIST-EP3" (Mount MIST-EP3, the cosmic axis): the AstraV family's
 // genuinely MULTI-CORE / SMP-server node.
 //
 // This is a real SMP substrate, not a single-hart bring-up:
 //
-//   * TWO meru_core harts (hart 0 and hart 1) — each a DISTINCT multi-cycle
-//     RV32IM core (see meru_core.sv), NOT gandiva_core.
+//   * TWO mist_ep3_core harts (hart 0 and hart 1) — each a DISTINCT multi-cycle
+//     RV32IM core (see mist_ep3_core.sv), NOT gandiva_core.
 //   * ONE shared DRAM @0x8000_0000 both harts load/store into.
 //   * A shared IMEM @0 both harts fetch the same program from; each discovers
 //     its identity with the custom MHART instruction (rd = HART_ID).
 //   * A HARDWARE ATOMIC UNIT servicing the custom-0 MTAS / MSWAP / MADD
 //     instructions: a single-cycle read-modify-write that the arbiter grants to
 //     exactly ONE hart per cycle, so the two harts can never interleave a lock
-//     acquisition. This is Meru's inter-hart synchronisation primitive.
+//     acquisition. This is MIST-EP3's inter-hart synchronisation primitive.
 //   * A REAL LR/SC RESERVATION UNIT servicing MLR (load-reserved) and MSC
 //     (store-conditional). Each hart has one reservation register {valid,addr}.
 //     MLR sets it; MSC succeeds (writes + rd=0) ONLY if the reservation is still
@@ -30,13 +30,13 @@
 //
 // Address map:  IMEM @0 · SMP block @0x1000_0000 · tohost @0x2000_0000 ·
 //               DRAM @0x8000_0000.
-//   meru_smp (base 0x1000_0000):
+//   mist_ep3_smp (base 0x1000_0000):
 //     +0x08 RW  mbox     — 1-word inter-hart mailbox
 //     +0x0C R   status   — bit0 = mbox_pending (set on write, cleared on read)
 // ============================================================================
 `include "gandiva_pkg.sv"
 
-module meru_soc
+module mist_ep3_soc
   import gandiva_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS  = 8192,
@@ -101,7 +101,7 @@ module meru_soc
   genvar gi;
   generate
     for (gi = 0; gi < NH; gi = gi + 1) begin : g_hart
-      meru_core #(
+      mist_ep3_core #(
         .HART_ID (gi[XLEN-1:0]),
         .RESET_PC(RESET_PC)
       ) u_hart (
@@ -357,7 +357,7 @@ module meru_soc
   // ==========================================================================
   // Write snoop — broadcast every committed DRAM write to the OTHER harts so
   // that each hart's own LR.W reservation (the standard RV32A pair lives
-  // inside meru_core, not in the reservation unit above) is invalidated when
+  // inside mist_ep3_core, not in the reservation unit above) is invalidated when
   // somebody else writes the reserved word.  The writing hart is masked out:
   // its own store already clears its reservation in the core.
   // ==========================================================================

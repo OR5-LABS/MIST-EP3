@@ -1,7 +1,7 @@
-# meru_rvfi.S — single-hart directed program for the Meru RVFI testbench.
+# mist_ep3_rvfi.S — single-hart directed program for the MIST-EP3 RVFI testbench.
 #
 # Only hart 0 semantics are exercised (the RVFI harness instantiates ONE
-# meru_core with grant tied high).  It deliberately walks every retirement
+# mist_ep3_core with grant tied high).  It deliberately walks every retirement
 # class the single-channel RVFI must trace correctly:
 #   * ALU reg/imm (add/sub/and/or/xor/sll/srl/sra/slt), LUI, AUIPC
 #   * taken & not-taken branches, JAL, JALR

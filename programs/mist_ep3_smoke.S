@@ -1,9 +1,9 @@
-# meru_smoke.S — SMP self-test for the Meru dual-hart / HPC node.
+# mist_ep3_smoke.S — SMP self-test for the MIST-EP3 dual-hart / HPC node.
 #
 # BOTH harts fetch this same image from the shared IMEM and split on their
 # hardware hart-id (read with the custom MHART instruction).  They then
 # synchronise through shared DRAM + the custom hardware atomics and the MMIO
-# mailbox, exercising every Meru specialty instruction with hand-computed
+# mailbox, exercising every MIST-EP3 specialty instruction with hand-computed
 # expected values.  Only hart 0, after observing hart 1's contribution, writes
 # tohost (1 => PASS, 2 => FAIL).
 #
