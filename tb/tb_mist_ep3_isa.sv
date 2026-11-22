@@ -1,7 +1,7 @@
 // ============================================================================
-// tb_meru_isa.sv — run one official riscv-tests image on the Meru SoC.
+// tb_mist_ep3_isa.sv — run one official riscv-tests image on the MIST-EP3 SoC.
 //
-//   vvp sim/tb_meru_isa +HEX=build/isa/add.hex [+TIMEOUT=<cycles>]
+//   vvp sim/tb_mist_ep3_isa +HEX=build/isa/add.hex [+TIMEOUT=<cycles>]
 //
 // The SoC is instantiated with a single hart (NH=1): the official ISA tests are
 // single-threaded programs that would otherwise be executed by all harts at
@@ -18,7 +18,7 @@
 // RESULT: TIMEOUT.  Exactly one RESULT line is printed.
 // ============================================================================
 `timescale 1ns/1ps
-module tb_meru_isa;
+module tb_mist_ep3_isa;
   localparam int MEM_WORDS = 8192;            // 32 KB IMEM and 32 KB DRAM
 
   logic clk = 1'b0; always #5 clk = ~clk;
@@ -26,7 +26,7 @@ module tb_meru_isa;
   logic [31:0] tohost; logic tohost_we;
   logic rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  meru_soc #(
+  mist_ep3_soc #(
     .IMEM_WORDS(MEM_WORDS), .DRAM_WORDS(MEM_WORDS),
     .NH(1), .RESET_PC(32'h8000_0000)
   ) dut (

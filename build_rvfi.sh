@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# build_rvfi.sh — build & run the Meru single-channel RVFI checker under Verilator.
+# build_rvfi.sh — build & run the MIST-EP3 single-channel RVFI checker under Verilator.
 #   bash build_rvfi.sh        positive run + the negative control
 #   bash build_rvfi.sh neg    the negative control only
-# Compiles a directed single-hart program (meru_rvfi.S), builds tb_meru_rvfi
-# against meru_core + shared leaf cells, and runs the riscv-formal invariant
+# Compiles a directed single-hart program (mist_ep3_rvfi.S), builds tb_mist_ep3_rvfi
+# against mist_ep3_core + shared leaf cells, and runs the riscv-formal invariant
 # checks.  Prints "RVFI: PASS" on success.
 #
 # The negative control deliberately skips one rvfi_order tick (+NEG=1) and the
@@ -34,27 +34,27 @@ mkdir -p sim programs/build build/test-logs
 # compile the directed RVFI program (.text.init at IMEM 0 via the shared link.ld)
 set -e
 "$GCC" -march=rv32imc -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
-  -T shared/sw/link.ld programs/meru_rvfi.S -o programs/build/meru_rvfi.elf
-"$OBJCOPY" -O binary -j .text programs/build/meru_rvfi.elf programs/build/meru_rvfi.bin
-"$PYTHON" shared/sw/bin2hex.py programs/build/meru_rvfi.bin programs/build/meru_rvfi.hex
+  -T shared/sw/link.ld programs/mist_ep3_rvfi.S -o programs/build/mist_ep3_rvfi.elf
+"$OBJCOPY" -O binary -j .text programs/build/mist_ep3_rvfi.elf programs/build/mist_ep3_rvfi.bin
+"$PYTHON" shared/sw/bin2hex.py programs/build/mist_ep3_rvfi.bin programs/build/mist_ep3_rvfi.hex
 set +e
 
-echo "Building Meru RVFI tb..."
-if [ ! -x sim/Vtb_meru_rvfi ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_meru_rvfi ] || [ rtl/meru_core.sv -nt sim/Vtb_meru_rvfi ] || [ tb/tb_meru_rvfi.sv -nt sim/Vtb_meru_rvfi ]; then
+echo "Building MIST-EP3 RVFI tb..."
+if [ ! -x sim/Vtb_mist_ep3_rvfi ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_mist_ep3_rvfi ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_rvfi ] || [ tb/tb_mist_ep3_rvfi.sv -nt sim/Vtb_mist_ep3_rvfi ]; then
   if ! "$VERILATOR" --binary --timing -Wno-fatal -I"$G" -Irtl \
         "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
         "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-        rtl/meru_core.sv tb/tb_meru_rvfi.sv -o ../sim/Vtb_meru_rvfi > build/test-logs/meru_rvfi.verilator.log 2>&1; then
-    cat build/test-logs/meru_rvfi.verilator.log || true
-    echo "ERROR: verilator could not build sim/Vtb_meru_rvfi"; exit 1
+        rtl/mist_ep3_core.sv tb/tb_mist_ep3_rvfi.sv -o ../sim/Vtb_mist_ep3_rvfi > build/test-logs/mist_ep3_rvfi.verilator.log 2>&1; then
+    cat build/test-logs/mist_ep3_rvfi.verilator.log || true
+    echo "ERROR: verilator could not build sim/Vtb_mist_ep3_rvfi"; exit 1
   fi
 fi
 
-HEX="$(pwd)/programs/build/meru_rvfi.hex"
+HEX="$(pwd)/programs/build/mist_ep3_rvfi.hex"
 
 run_positive() {
-  echo "Running Meru RVFI checker..."
-  out=$(./sim/Vtb_meru_rvfi "+IMEM=$HEX" 2>&1); rc=$?
+  echo "Running MIST-EP3 RVFI checker..."
+  out=$(./sim/Vtb_mist_ep3_rvfi "+IMEM=$HEX" 2>&1); rc=$?
   echo "$out"
   [ "$rc" -eq 0 ] || { echo "ERROR: simulator exited with status $rc"; return 1; }
   if echo "$out" | grep -qa "RVFI: FAIL"; then
@@ -66,7 +66,7 @@ run_positive() {
 
 run_negative() {
   echo "Running NEGATIVE CONTROL (the checker is expected to catch the seeded error)..."
-  out=$(./sim/Vtb_meru_rvfi "+IMEM=$HEX" +NEG=1 2>&1); rc=$?
+  out=$(./sim/Vtb_mist_ep3_rvfi "+IMEM=$HEX" +NEG=1 2>&1); rc=$?
   echo "$out"
   [ "$rc" -eq 0 ] || { echo "ERROR: simulator exited with status $rc"; return 1; }
   if echo "$out" | grep -qa "RVFI: PASS"; then

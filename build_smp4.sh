@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build & run the Meru 4-HART LR/SC atomic-increment stress under Verilator.
+# Build & run the MIST-EP3 4-HART LR/SC atomic-increment stress under Verilator.
 # Exits non-zero if the build fails or the testbench does not report PASS.
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -24,24 +24,24 @@ mkdir -p sim programs/build build/test-logs
 
 set -e
 "$GCC" -march=rv32im -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
-  -T shared/sw/link.ld programs/meru_smp4.S -o programs/build/meru_smp4.elf
-"$OBJCOPY" -O binary -j .text programs/build/meru_smp4.elf programs/build/meru_smp4.bin
-"$PYTHON" shared/sw/bin2hex.py programs/build/meru_smp4.bin programs/build/meru_smp4.hex
+  -T shared/sw/link.ld programs/mist_ep3_smp4.S -o programs/build/mist_ep3_smp4.elf
+"$OBJCOPY" -O binary -j .text programs/build/mist_ep3_smp4.elf programs/build/mist_ep3_smp4.bin
+"$PYTHON" shared/sw/bin2hex.py programs/build/mist_ep3_smp4.bin programs/build/mist_ep3_smp4.hex
 set +e
 
-echo "Building Meru SoC (4-hart, generic RR arbiter + per-hart LR/SC)..."
-if [ ! -x sim/Vtb_meru_smp4 ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_meru_smp4 ] || [ rtl/meru_core.sv -nt sim/Vtb_meru_smp4 ] || [ rtl/meru_soc.sv -nt sim/Vtb_meru_smp4 ] || [ tb/tb_meru_smp4.sv -nt sim/Vtb_meru_smp4 ]; then
+echo "Building MIST-EP3 SoC (4-hart, generic RR arbiter + per-hart LR/SC)..."
+if [ ! -x sim/Vtb_mist_ep3_smp4 ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_mist_ep3_smp4 ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_smp4 ] || [ rtl/mist_ep3_soc.sv -nt sim/Vtb_mist_ep3_smp4 ] || [ tb/tb_mist_ep3_smp4.sv -nt sim/Vtb_mist_ep3_smp4 ]; then
   if ! "$VERILATOR" --binary --timing -Wno-fatal -I"$G" -Irtl \
         "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
         "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-        rtl/meru_core.sv rtl/meru_soc.sv tb/tb_meru_smp4.sv -o ../sim/Vtb_meru_smp4 > build/test-logs/meru_smp4.verilator.log 2>&1; then
-    cat build/test-logs/meru_smp4.verilator.log || true
-    echo "ERROR: verilator could not build sim/Vtb_meru_smp4"; exit 1
+        rtl/mist_ep3_core.sv rtl/mist_ep3_soc.sv tb/tb_mist_ep3_smp4.sv -o ../sim/Vtb_mist_ep3_smp4 > build/test-logs/mist_ep3_smp4.verilator.log 2>&1; then
+    cat build/test-logs/mist_ep3_smp4.verilator.log || true
+    echo "ERROR: verilator could not build sim/Vtb_mist_ep3_smp4"; exit 1
   fi
 fi
 
-echo "Running Meru 4-hart LR/SC stress..."
-out=$(./sim/Vtb_meru_smp4 "+IMEM=$(pwd)/programs/build/meru_smp4.hex" 2>&1); rc=$?
+echo "Running MIST-EP3 4-hart LR/SC stress..."
+out=$(./sim/Vtb_mist_ep3_smp4 "+IMEM=$(pwd)/programs/build/mist_ep3_smp4.hex" 2>&1); rc=$?
 echo "$out"
 [ "$rc" -eq 0 ] || { echo "ERROR: simulator exited with status $rc"; exit 1; }
 if echo "$out" | grep -qaE "\[TB\] (FAIL|TIMEOUT)|^ERROR"; then

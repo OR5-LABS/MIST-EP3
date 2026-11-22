@@ -1,11 +1,11 @@
 // ============================================================================
-// meru_core.sv — "Meru" hart: a DISTINCT RV32IM core for the AstraV family's
+// mist_ep3_core.sv — "MIST-EP3" hart: a DISTINCT RV32IM core for the AstraV family's
 // multi-core / server class.  (Design ideas — a tiled hart sharing one memory
 // system with hardware atomics — are drawn from Rocket's multi-tile SMP layout;
 // 100% original RTL, no copied structures.)
 //
 // This is NOT gandiva_core.  Where gandiva is a 5-stage in-order pipeline,
-// Meru's hart is a compact MULTI-CYCLE state machine — the natural shape for a
+// MIST-EP3's hart is a compact MULTI-CYCLE state machine — the natural shape for a
 // tile that must arbitrate for a shared bus one transaction at a time:
 //
 //     S_FETCH -> S_EXEC -> {S_LOAD | S_STORE | S_AMO | (bypass)} -> S_WB
@@ -15,13 +15,13 @@
 // It reuses ONLY the family's stateless math leaf cells (gandiva_alu,
 // gandiva_muldiv, gandiva_immgen, gandiva_regfile) — everything else (control
 // FSM, forwarding-free multi-cycle datapath, the atomic-bus master, and the
-// custom SMP-sync instruction decode) is Meru's own.
+// custom SMP-sync instruction decode) is MIST-EP3's own.
 //
 // ---------------------------------------------------------------------------
 // SPECIALTY — hardware inter-hart synchronisation as REAL pipeline instructions
 // in the custom-0 opcode space (0x0B).  Each is a single indivisible bus
 // transaction the SoC serialises across harts (that serialisation is what makes
-// them atomic — see meru_soc.sv):
+// them atomic — see mist_ep3_soc.sv):
 //
 //   funct3=000  MTAS   rd, (rs1)         atomic test-and-set:
 //                                        rd = mem[rs1]; mem[rs1] = 1
@@ -47,7 +47,7 @@
 // ============================================================================
 `include "gandiva_pkg.sv"
 
-module meru_core
+module mist_ep3_core
   import gandiva_pkg::*;
 #(
   parameter logic [XLEN-1:0] HART_ID    = 32'h0,
@@ -89,7 +89,7 @@ module meru_core
   output logic [XLEN-1:0]   retire_rd_val,
 
   // ---- RVFI retirement port (RISC-V Formal Interface) ----------------------
-  // Single channel: Meru's hart retires exactly one instruction at a time (the
+  // Single channel: MIST-EP3's hart retires exactly one instruction at a time (the
   // multi-cycle FSM commits in S_WB), so one correct channel is complete.  All
   // fields are registered in S_WB and presented the cycle rvfi_valid pulses,
   // exactly co-timed with retire_valid.  These outputs may be left unconnected
@@ -119,7 +119,7 @@ module meru_core
 `ifdef RISCV_DEBUG
   // ==========================================================================
   // RISC-V Debug-Module interface (parallel DMI — no JTAG bit-bang needed for
-  // Meru's multi-cycle FSM).  Modelled on the RISC-V External Debug spec's
+  // MIST-EP3's multi-cycle FSM).  Modelled on the RISC-V External Debug spec's
   // abstract "Access Register" command, but presented as a direct register
   // port the Debug Module (or the tb) drives while the hart is halted.  ALL of
   // this is gated by `RISCV_DEBUG so the compliance/SoC build — which does not
@@ -333,7 +333,7 @@ module meru_core
           endcase
         end
       end
-      OP_SYSTEM:  is_system = 1;   // treated as NOP here (no CSRs in Meru hart)
+      OP_SYSTEM:  is_system = 1;   // treated as NOP here (no CSRs in MIST-EP3 hart)
       OP_CUSTOM0: is_custom = 1;
       OP_STD_AMO: is_stdamo = 1;   // RV32A: LR.W/SC.W/AMO<op>.W
       default: ; // NOP
@@ -463,7 +463,7 @@ module meru_core
 
   // ==========================================================================
   // Debug-mode state (all `RISCV_DEBUG-gated so the compliance build is
-  // byte-for-byte unaffected).  Meru's FSM parks in a dedicated S_DBG_HALT
+  // byte-for-byte unaffected).  MIST-EP3's FSM parks in a dedicated S_DBG_HALT
   // state; while parked, an abstract command can read/write any GPR through the
   // regfile's existing ports.  dpc/dcsr are the two architectural debug CSRs
   // this minimal DM needs.
@@ -860,7 +860,7 @@ module meru_core
 
   // ==========================================================================
   // RVFI retirement port drive (all from the S_WB-registered record)
-  //   Single channel — Meru retires one instruction at a time.  Meru's hart has
+  //   Single channel — MIST-EP3 retires one instruction at a time.  MIST-EP3's hart has
   //   no CSRs/traps/interrupts, so trap/halt/intr are constant 0 and mode is
   //   always machine-mode.  order is monotonic +1 per rvfi_valid.
   // ==========================================================================

@@ -1,9 +1,9 @@
 // ============================================================================
-// tb_meru_debug.sv — self-checking RISC-V Debug-Module testbench for the Meru
-// multi-cycle hart.  Meru exposes a *parallel DMI* (direct register port) rather
-// than a JTAG TAP, so this tb drives the debug ports of meru_core directly while
+// tb_mist_ep3_debug.sv — self-checking RISC-V Debug-Module testbench for the MIST-EP3
+// multi-cycle hart.  MIST-EP3 exposes a *parallel DMI* (direct register port) rather
+// than a JTAG TAP, so this tb drives the debug ports of mist_ep3_core directly while
 // the hart is halted (modelled on tb_gandiva_debug.sv's DMI/abstract-command
-// flow, but for Meru's port shape).  Built with -DRISCV_DEBUG.
+// flow, but for MIST-EP3's port shape).  Built with -DRISCV_DEBUG.
 //
 // Flow:
 //   1. Load a small loop (x5++ then sw x5,0(x6); x6=0x200) and let it run.
@@ -20,7 +20,7 @@
 // ============================================================================
 `timescale 1ns/1ps
 
-module tb_meru_debug;
+module tb_mist_ep3_debug;
   localparam int XLEN = 32;
   localparam logic [XLEN-1:0] SENTINEL = 32'hABCD_1234;
   localparam logic [XLEN-1:0] STORE_ADDR = 32'h0000_0200;
@@ -61,7 +61,7 @@ module tb_meru_debug;
   logic [3:0]      rvfi_mem_rmask, rvfi_mem_wmask;
   logic [XLEN-1:0] rvfi_mem_rdata, rvfi_mem_wdata;
 
-  meru_core #(.HART_ID(32'd0), .RESET_PC(32'h0)) dut (
+  mist_ep3_core #(.HART_ID(32'd0), .RESET_PC(32'h0)) dut (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
@@ -114,7 +114,7 @@ module tb_meru_debug;
 
   integer i, errors = 0;
 
-  // ---- debug helper tasks (drive Meru's parallel DMI) ----------------------
+  // ---- debug helper tasks (drive MIST-EP3's parallel DMI) ----------------------
   task automatic dbg_halt;
     begin
       dbg_haltreq = 1'b1;
