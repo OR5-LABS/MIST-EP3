@@ -15,7 +15,7 @@
 
 A scalable, fully verified **RV32IMA** multi-core SMP (Symmetric Multi-Processing) processor node in synthesizable SystemVerilog. Built around a modular multi-cycle tiled hart microarchitecture, MIST-EP3 provides true hardware multi-threading across 2 to 4 harts, complete with a round-robin shared-bus arbiter, hardware read-modify-write atomics, an inter-hart reservation unit for `LR.W`/`SC.W` with store-invalidation bus snooping, and inter-core mailbox signaling.
 
-![diagram](diagram.svg)
+<!-- Architectural diagram on hold per project roadmap -->
 
 ---
 
@@ -29,10 +29,12 @@ A scalable, fully verified **RV32IMA** multi-core SMP (Symmetric Multi-Processin
 | **Atomics** | Standard RV32A (`LR.W`, `SC.W`, `AMO<OP>.W`) + Custom-0 (`MTAS`, `MSWAP`, `MADD`, `MLR`, `MSC`) |
 | **Cache / Bus Coherence**| Bus-snooped reservation registers: cross-hart writes invalidate racing reservations |
 | **Inter-Hart Mailbox** | 1-word hardware mailbox aperture with interrupt/pending flags |
-| **Memory Interface** | Zero-latency tightly-coupled Harvard memories (64 KB IMEM, 64 KB DRAM, CLINT, tohost) |
+| **Privilege Modes** | Machine (M) privilege mode |
+| **Bus Interfaces** | Zero-latency tightly-coupled Harvard memories (64 KB IMEM, 64 KB DRAM, CLINT, tohost) |
+| **Debug** | RISC-V External Debug via JTAG (debug spec 0.13.2, DTM + DM) |
 | **Arch Compliance** | Official Berkeley `riscv-tests` suite (59/59 PASS, 1 skipped) |
 | **Simulation Engine** | Cycle-accurate Verilator 5.x harness |
-| **Target FPGA** | Xilinx Artix-7 100T (Digilent Arty A7) |
+| **Target FPGA** | AMD Xilinx Artix-7 100T (Digilent Arty A7) |
 
 ---
 
@@ -50,7 +52,7 @@ A scalable, fully verified **RV32IMA** multi-core SMP (Symmetric Multi-Processin
 
 ## Resource Utilization
 
-Synthesized and implemented targeting the **Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
+Synthesized and implemented targeting the **AMD Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
 
 | Configuration | Slice LUTs | Registers (FF) | DSP48E1 | BRAM | Target Platform |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -69,24 +71,97 @@ Measured in cycle-accurate Verilator simulation compiled with `riscv64-unknown-e
 | **CoreMark 1.0** | 10 iterations | **PASS** | **0.7405 CoreMark/MHz** (1,350,350.7 cycles/iter, CRCs Validated) |
 | **Dhrystone 2.1** | 1,000 runs | **PASS** | **0.259 DMIPS/MHz** (456 Dhrystones/sec/MHz, CPI = 4.449) |
 
+```bash
+# Run CoreMark simulation via Verilator
+make coremark
+
+# Run Dhrystone simulation via Verilator
+make dhrystone
+
+# Run full benchmark battery and generate report
+make bench
+```
+
 Full methodology, environment parameters, and run reproduction steps: **[benchmark.md](benchmark.md)**.
 
 ---
 
-## Verification & Validation Suite
+## Requirements
 
-| Test Battery | Command | Scope | Result |
-| :--- | :--- | :--- | :---: |
-| **2-Hart SMP Smoke** | `make sim` (`./build.sh`) | Dual-hart execution, mailbox, custom atomics, LR/SC | **PASS** (Cycle 548, `tohost=1`) |
-| **4-Hart Custom Atomics** | `./build_smp4.sh` | 4 harts concurrent increment with MLR/MSC | **PASS** (Cycle 894, `tohost=1`) |
-| **4-Hart Standard Atomics**| `./run_lrsc_std.sh` | 4 harts concurrent increment with standard `lr.w`/`sc.w` | **PASS** (Cycle 572, `tohost=1`) |
-| **Official ISA Compliance** | `make isa` (`./run_isa.sh`) | Official Berkeley `riscv-tests` (`ui`, `um`, `ua`) | **PASS** (59/59 tests passing) |
-| **Debug Module Suite** | `./run_debug.sh` | RISC-V Debug Module abstract commands & registers | **PASS** (Neg controls caught) |
-| **RVFI Formal Checker** | `./build_rvfi.sh` | Formal retirement verification interface | **PASS** (Neg controls caught) |
-| **Verilator Benchmarks** | `make bench` (`make -C bench all`) | Cycle-accurate CoreMark & Dhrystone verification | **PASS** (CRCs Validated) |
-| **Automated Regression Suite**| `make test` (`./run_tests.sh`) | Full battery verification against `tests/expected.txt` | **PASS** (100% PASS) |
+| Tool | Version | Purpose |
+| :--- | :--- | :--- |
+| **Verilator** | 5.018 or later | Cycle-accurate RTL simulation for benchmarks & verification |
+| **Icarus Verilog** | 12.0 or later | Core simulation (`iverilog` / `vvp`) |
+| **Python** | 3.10 or later | Test-program builders, co-simulation, report generation |
+| **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling firmware, test suites, and benchmarks |
+| **Vivado** | 2023.2 *(optional)* | FPGA synthesis and implementation for Arty A7 |
 
-Full test logs, per-test vectors, and architectural details: **[tests_report.md](tests_report.md)**.
+Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
+
+---
+
+## Build & Test
+
+A top-level **Makefile** covers standard workflows. For fine-grained simulation control, every action is also accessible via `build.sh`.
+
+### Makefile targets
+
+```bash
+make              # compile RTL + run SMP dual-hart smoke via Verilator
+make sim          # run 2-hart SMP smoke test
+make coremark     # run CoreMark 1.0 benchmark (10 iterations via Verilator)
+make dhrystone    # run Dhrystone 2.1 benchmark (1,000 runs via Verilator)
+make bench        # run complete benchmark suite (CoreMark + Dhrystone)
+make isa          # run official Berkeley riscv-tests ISA suites (RV32IMA)
+make test         # full regression check against tests/expected.txt
+make clean        # remove simulation and build artifacts
+make help         # list all targets
+```
+
+### All `build.sh` actions
+
+```bash
+./build.sh                # run 2-hart SMP smoke test in Verilator
+./build_smp4.sh           # run 4-hart custom MLR/MSC stress runner
+./run_lrsc_std.sh         # run 4-hart standard lr.w/sc.w stress runner
+./run_isa.sh              # run official Berkeley riscv-tests ISA suite
+./run_debug.sh            # RISC-V Debug Module test runner
+./build_rvfi.sh           # RVFI formal retirement test runner
+./run_tests.sh            # automated test battery gate against tests/expected.txt
+```
+
+### What each test covers
+
+| Test | Target | What it covers |
+| :--- | :--- | :--- |
+| `2-Hart SMP Smoke` | `make sim` (`./build.sh`) | Dual-hart execution, mailbox, custom atomics, LR/SC |
+| `4-Hart Custom Atomics` | `./build_smp4.sh` | 4 harts concurrent increment with MLR/MSC |
+| `4-Hart Standard Atomics`| `./run_lrsc_std.sh` | 4 harts concurrent increment with standard `lr.w`/`sc.w` |
+| `Debug Module` | `./run_debug.sh` | RISC-V Debug Module abstract commands & registers |
+| `RVFI Formal Checker` | `./build_rvfi.sh` | Formal retirement verification interface |
+| `ISA Compliance` | `make isa` | Berkeley `riscv-tests` (`ui`, `um`, `ua`) across 59 test suites |
+| `Regression Gate` | `make test` | Automated regression battery checked against `tests/expected.txt` |
+
+Full pass/fail results, logs, and per-test details: **[tests_report.md](tests_report.md)**.
+
+---
+
+## RISC-V Architectural Compliance
+
+MIST-EP3 is verified against the official **Berkeley ISA compliance suite** (`riscv-tests`), running through high-performance Verilator simulation.
+
+### Official Berkeley ISA Tests (`riscv-tests`)
+
+```bash
+./run_isa.sh                        # run all 59 compliance tests via Verilator
+```
+
+| Suite | Scope / Instructions | Tests Passing / Total |
+| :--- | :--- | :---: |
+| `rv32ui` | Base Integer (ADDI, LUI, branches, loads, stores, shifts) | 39 / 39 *(1 skipped: `fence_i`)* |
+| `rv32um` | Multiply & Divide (MUL, MULH, MULHSU, MULHU, DIV, DIVU, REM, REMU) | 8 / 8 |
+| `rv32ua` | Atomics (`amoadd`, `amoand`, `amomax`, `amomin`, `amoor`, `amoswap`, `lrsc`) | 12 / 12 |
+| **Total** | | **59 / 59 (100% Passing)** |
 
 ---
 
@@ -103,9 +178,7 @@ All custom SMP instructions use the RISC-V custom-0 major opcode (`0x0B`).
 | `0x4` | `MHART rd` | `rd = HART_ID` | Read hart identity straight into GPR (no CSR needed) |
 | `0x5` | `MSC rd, rs2, (rs1)` | `if valid: mem[rs1]=rs2, rd=0; else rd=1`| Custom Store-Conditional with cross-hart invalidation |
 
----
-
-## Memory Map
+### Memory Map
 
 | Address Range | Size | Access | Description |
 | :--- | :---: | :---: | :--- |
@@ -120,73 +193,41 @@ All custom SMP instructions use the RISC-V custom-0 major opcode (`0x0B`).
 
 ---
 
-## Quick Start
-
-### Prerequisites
-
-- **Verilator 5.0+** (`verilator --version`)
-- **RISC-V GCC Toolchain** (`riscv64-unknown-elf-gcc` or `riscv-none-elf-gcc`)
-- **Python 3** (`python3 --version`)
-
-### Running Verification & Benchmarks
-
-```bash
-# Run the complete test battery against baseline
-make test
-
-# Run 2-hart SMP smoke in Verilator
-make sim
-
-# Run official Berkeley ISA compliance suite (59 tests)
-make isa
-
-# Run cycle-accurate bare-metal benchmarks (CoreMark & Dhrystone)
-make bench
-```
-
----
-
-## Repository Structure
+## Repository Layout
 
 ```
 MIST-EP3/
-├── rtl/                        # Synthesizable SystemVerilog RTL (UNTOUCHED)
-│   ├── mist_ep3_core.sv            # Top-level RV32IMA multi-cycle tiled hart
-│   └── mist_ep3_soc.sv             # SMP SoC with multi-hart arbiter & atomics
-├── shared/                     # Shared Three-SIPP-ESR datapath cells (UNTOUCHED)
-│   ├── three_sipp_esr/rtl/            # ALU, MULDIV, Register File, ImmGen, RVC
-│   └── sw/                     # Shared crt0, linker scripts, and bin2hex
-├── bench/                      # Verilator Bare-Metal Benchmarking Framework
-│   ├── verilator/              # Cycle-accurate bench_top wrapper & C++ harness
-│   ├── common/                 # Bare-metal runtime (crt0.S, printf.c, bench.ld)
-│   ├── coremark/               # CoreMark 1.0 bare-metal port
-│   ├── dhrystone/              # Dhrystone 2.1 bare-metal port
-│   ├── results/mist_ep3/       # Execution logs and performance reports
-│   └── Makefile                # Benchmark harness build rules
-├── tb/                         # Simulation testbenches
-│   ├── tb_mist_ep3.sv              # Dual-hart SMP directed smoke harness
-│   ├── tb_mist_ep3_smp4.sv         # Quad-hart LR/SC atomic increment stress harness
-│   ├── tb_mist_ep3_isa.sv          # Berkeley riscv-tests SoC test harness
-│   ├── tb_mist_ep3_debug.sv        # RISC-V Debug Module test harness
-│   └── tb_mist_ep3_rvfi.sv         # RVFI formal retirement check harness
-├── tests/                      # Regression harnesses and baseline verdicts
-│   └── expected.txt            # Golden verification output reference
-├── build.sh                    # Verilator-based 2-hart SMP smoke runner
-├── build_smp4.sh               # Verilator-based 4-hart custom MLR/MSC stress runner
-├── run_lrsc_std.sh             # Verilator-based 4-hart standard lr.w/sc.w stress runner
-├── run_isa.sh                  # Verilator-based Berkeley ISA compliance runner
-├── run_debug.sh                # RISC-V 0.13.2 Debug Module test runner
-├── build_rvfi.sh               # RVFI formal retirement test runner
-├── run_tests.sh                # Automated regression test driver
-├── Makefile                    # Root Makefile for simulation, test, and bench
-├── diagram.svg                 # Architectural block diagram and FSM
-├── benchmark.md                # Comprehensive benchmark methodology & analysis
-├── tests_report.md             # Verification, compliance, and coverage report
-└── README.md                   # Core documentation
+├── Makefile                    top-level build & test automation entry point
+├── README.md                   core overview, specifications, and documentation
+├── benchmark.md                detailed performance benchmarks (CoreMark, Dhrystone)
+├── tests_report.md             complete verification & compliance test report
+├── build.sh                    core simulation runner (Verilator-based 2-hart SMP smoke)
+├── build_smp4.sh               Verilator-based 4-hart custom MLR/MSC stress runner
+├── run_lrsc_std.sh             Verilator-based 4-hart standard lr.w/sc.w stress runner
+├── run_isa.sh                  official Berkeley riscv-tests runner (Verilator)
+├── run_debug.sh                RISC-V 0.13.2 Debug Module test runner
+├── build_rvfi.sh               RVFI formal retirement test runner
+├── run_tests.sh                automated test battery gate against expected.txt
+├── rtl/                        core synthesizable SystemVerilog RTL
+│   ├── mist_ep3_core.sv        top-level RV32IMA multi-cycle tiled hart
+│   └── mist_ep3_soc.sv         SMP SoC with multi-hart arbiter & atomics
+├── shared/                     vendored leaf cells
+│   └── three_sipp_esr/rtl/     ALU, MULDIV, Register File, ImmGen, RVC
+├── bench/                      cycle-accurate Verilator benchmark suite & reporting
+│   ├── Makefile                benchmark compilation & execution harness
+│   ├── common/                 bare-metal runtime (crt0.S, printf.c, bench.ld)
+│   ├── coremark/               CoreMark 1.0 bare-metal port
+│   ├── dhrystone/              Dhrystone 2.1 bare-metal port
+│   ├── results/                execution logs and performance reports
+│   └── verilator/              cycle-accurate bench_top wrapper & C++ harness
+├── programs/                   directed scalar & multi-hart test generators
+├── tb/                         SystemVerilog simulation testbenches
+├── tests/                      regression baselines (expected.txt)
+└── third_party/compliance/     official Berkeley riscv-tests source tree
 ```
 
 ---
 
 ## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+Released under the [MIT License](LICENSE) — free for commercial, research, and academic use.
