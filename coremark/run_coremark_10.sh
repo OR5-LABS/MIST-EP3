@@ -34,7 +34,7 @@ echo "========================================="
 rm -f build/coremark.hex build/coremark.elf
 
 make coremark ITERATIONS=10 RISCV_GCC="$RISCV_GCC"
-make run-mist-s-coremark TIMEOUT_CYCLES=50000000
+make run-mist_ep3-coremark TIMEOUT_CYCLES=50000000
 
 echo ""
 echo "========================================="
@@ -43,7 +43,7 @@ echo "========================================="
 python3 -c '
 import re
 
-log_path = "results/mist_s/coremark.log"
+log_path = "results/mist_ep3/coremark.log"
 try:
     text = open(log_path).read()
     ticks_match = re.search(r"Total ticks\s*:\s*(\d+)", text)
