@@ -40,10 +40,10 @@ set -e
 set +e
 
 echo "Building MIST-EP3 RVFI tb..."
-if [ ! -x sim/Vtb_mist_ep3_rvfi ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_mist_ep3_rvfi ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_rvfi ] || [ tb/tb_mist_ep3_rvfi.sv -nt sim/Vtb_mist_ep3_rvfi ]; then
+if [ ! -x sim/Vtb_mist_ep3_rvfi ] || [ "$G/three_sipp_esr_pkg.sv" -nt sim/Vtb_mist_ep3_rvfi ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_rvfi ] || [ tb/tb_mist_ep3_rvfi.sv -nt sim/Vtb_mist_ep3_rvfi ]; then
   if ! "$VERILATOR" --binary --timing -Wno-fatal -I"$G" -Irtl \
-        "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-        "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+        "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+        "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
         rtl/mist_ep3_core.sv tb/tb_mist_ep3_rvfi.sv -o ../sim/Vtb_mist_ep3_rvfi > build/test-logs/mist_ep3_rvfi.verilator.log 2>&1; then
     cat build/test-logs/mist_ep3_rvfi.verilator.log || true
     echo "ERROR: verilator could not build sim/Vtb_mist_ep3_rvfi"; exit 1

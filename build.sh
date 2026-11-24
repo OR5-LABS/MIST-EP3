@@ -31,10 +31,10 @@ set -e
 set +e
 
 echo "Building MIST-EP3 SoC (DISTINCT dual-hart mist_ep3_core + hardware atomic/mailbox)..."
-if [ ! -x sim/Vtb_mist_ep3 ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_mist_ep3 ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3 ] || [ rtl/mist_ep3_soc.sv -nt sim/Vtb_mist_ep3 ] || [ tb/tb_mist_ep3.sv -nt sim/Vtb_mist_ep3 ]; then
+if [ ! -x sim/Vtb_mist_ep3 ] || [ "$G/three_sipp_esr_pkg.sv" -nt sim/Vtb_mist_ep3 ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3 ] || [ rtl/mist_ep3_soc.sv -nt sim/Vtb_mist_ep3 ] || [ tb/tb_mist_ep3.sv -nt sim/Vtb_mist_ep3 ]; then
   if ! "$VERILATOR" --binary --timing -Wno-fatal -I"$G" -Irtl \
-        "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-        "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+        "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+        "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
         rtl/mist_ep3_core.sv rtl/mist_ep3_soc.sv tb/tb_mist_ep3.sv -o ../sim/Vtb_mist_ep3 > build/test-logs/mist_ep3.verilator.log 2>&1; then
     cat build/test-logs/mist_ep3.verilator.log || true
     echo "ERROR: verilator could not build sim/Vtb_mist_ep3"; exit 1

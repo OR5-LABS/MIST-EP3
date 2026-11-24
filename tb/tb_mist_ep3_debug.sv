@@ -2,7 +2,7 @@
 // tb_mist_ep3_debug.sv — self-checking RISC-V Debug-Module testbench for the MIST-EP3
 // multi-cycle hart.  MIST-EP3 exposes a *parallel DMI* (direct register port) rather
 // than a JTAG TAP, so this tb drives the debug ports of mist_ep3_core directly while
-// the hart is halted (modelled on tb_gandiva_debug.sv's DMI/abstract-command
+// the hart is halted (modelled on tb_three_sipp_esr_debug.sv's DMI/abstract-command
 // flow, but for MIST-EP3's port shape).  Built with -DRISCV_DEBUG.
 //
 // Flow:

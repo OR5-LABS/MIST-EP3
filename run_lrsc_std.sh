@@ -36,10 +36,10 @@ set -e
 set +e
 
 echo "Building MIST-EP3 SoC (4-hart) for the standard-atomics stress..."
-if [ ! -x sim/Vtb_mist_ep3_smp4 ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_mist_ep3_smp4 ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_smp4 ] || [ rtl/mist_ep3_soc.sv -nt sim/Vtb_mist_ep3_smp4 ] || [ tb/tb_mist_ep3_smp4.sv -nt sim/Vtb_mist_ep3_smp4 ]; then
+if [ ! -x sim/Vtb_mist_ep3_smp4 ] || [ "$G/three_sipp_esr_pkg.sv" -nt sim/Vtb_mist_ep3_smp4 ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_smp4 ] || [ rtl/mist_ep3_soc.sv -nt sim/Vtb_mist_ep3_smp4 ] || [ tb/tb_mist_ep3_smp4.sv -nt sim/Vtb_mist_ep3_smp4 ]; then
   if ! "$VERILATOR" --binary --timing -Wno-fatal -I"$G" -Irtl \
-        "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-        "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+        "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+        "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
         rtl/mist_ep3_core.sv rtl/mist_ep3_soc.sv tb/tb_mist_ep3_smp4.sv -o ../sim/Vtb_mist_ep3_smp4 > build/test-logs/lrsc_std.verilator.log 2>&1; then
     cat build/test-logs/lrsc_std.verilator.log || true
     echo "ERROR: verilator could not build sim/Vtb_mist_ep3_smp4"; exit 1
