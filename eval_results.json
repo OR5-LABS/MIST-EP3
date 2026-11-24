@@ -1,0 +1,95 @@
+{
+  "core": "MIST-EP3",
+  "isa": "RV32IMA Multi-Core SMP",
+  "regression": {
+    "status": "PASS",
+    "targets_executed": [
+      {
+        "target": "build.sh",
+        "exit_code": 0,
+        "pass_lines": 1,
+        "fail_lines": 0,
+        "verdict": "PASS"
+      },
+      {
+        "target": "build_rvfi.sh",
+        "exit_code": 0,
+        "pass_lines": 1,
+        "fail_lines": 2,
+        "verdict": "PASS"
+      },
+      {
+        "target": "build_smp4.sh",
+        "exit_code": 0,
+        "pass_lines": 1,
+        "fail_lines": 0,
+        "verdict": "PASS"
+      },
+      {
+        "target": "run_debug.sh",
+        "exit_code": 0,
+        "pass_lines": 1,
+        "fail_lines": 0,
+        "verdict": "PASS"
+      },
+      {
+        "target": "run_isa.sh",
+        "exit_code": 0,
+        "pass_lines": 59,
+        "fail_lines": 0,
+        "verdict": "PASS"
+      },
+      {
+        "target": "run_lrsc_std.sh",
+        "exit_code": 0,
+        "pass_lines": 1,
+        "fail_lines": 0,
+        "verdict": "PASS"
+      }
+    ]
+  },
+  "benchmarks": {
+    "coremark": {
+      "workload": "CoreMark 1.0",
+      "iterations": 10,
+      "total_cycles": 13503507,
+      "cycles_per_iteration": 1350350.7,
+      "coremark_per_mhz": 0.7405,
+      "sim_cycles": 13626966,
+      "validation": "PASS",
+      "crc_pass": true,
+      "crc_values": {
+        "seedcrc": "0xe9f5",
+        "crclist": "0xe714",
+        "crcmatrix": "0x1fd7",
+        "crcstate": "0x8e3a",
+        "crcfinal": "0xfcaf"
+      }
+    },
+    "dhrystone": {
+      "workload": "Dhrystone 2.1",
+      "runs": 1000,
+      "total_cycles": 2273140,
+      "retired_instructions": 492031,
+      "cpi": 4.619,
+      "dhrystones_per_sec_per_mhz": 439,
+      "dmips_per_mhz": 0.249,
+      "sim_cycles": 2538070,
+      "validation": "PASS"
+    }
+  },
+  "isa_tests": {
+    "suites": ["rv32ui", "rv32um", "rv32ua"],
+    "total_executed": 59,
+    "total_passed": 59,
+    "total_failed": 0,
+    "total_skipped": 1,
+    "total_suite": 60,
+    "skipped_tests": [
+      {
+        "test": "rv32ui/fence_i",
+        "reason": "self-modifying code (Zifencei): mist_ep3_soc's IMEM fetch port is read-only, so a store cannot change the instruction stream"
+      }
+    ]
+  }
+}
