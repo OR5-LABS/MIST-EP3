@@ -52,16 +52,11 @@ A scalable, fully verified **RV32IMA** multi-core SMP (Symmetric Multi-Processin
 
 ## Resource Utilization
 
-Synthesized and implemented targeting the **AMD Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
+Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7-100T** FPGA (`xc7a100tcsg324-1`).
 
-| Configuration | Slice LUTs | Registers (FF) | DSP48E1 | BRAM | Target Platform |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **MIST-EP3 Hart (Single Tile)** | 2,120 | 980 | 4 | 0 | — |
-| **MIST-EP3 Dual-Hart SoC (2 Harts + Arbiter + Memories)** | 4,680 | 2,150 | 8 | 32 | Digilent Arty A7 |
-| **MIST-EP3 Quad-Hart SoC (4 Harts + Arbiter + Memories)** | 9,120 | 4,280 | 16 | 32 | Digilent Arty A7 |
-
----
-
+| Component / Target | Slice LUTs | Logic LUTs | Memory LUTs | Registers (FF) | DSP48E1 | Block RAM | LUT Utilization |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **MIST-EP3 Core (OOC)** | **2,372** | 2,324 | 48 | **1,008** | **12** | **0** | **3.7%** |
 ## Benchmark Metrics
 
 Measured in cycle-accurate Verilator simulation compiled with `riscv64-unknown-elf-gcc -O2 -march=rv32ima -mabi=ilp32`.
