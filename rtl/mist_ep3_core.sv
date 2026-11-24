@@ -4,7 +4,7 @@
 // system with hardware atomics — are drawn from Rocket's multi-tile SMP layout;
 // 100% original RTL, no copied structures.)
 //
-// This is NOT gandiva_core.  Where three_sipp_esr is a 5-stage in-order pipeline,
+// This is NOT three_sipp_esr_core.  Where three_sipp_esr is a 5-stage in-order pipeline,
 // MIST-EP3's hart is a compact MULTI-CYCLE state machine — the natural shape for a
 // tile that must arbitrate for a shared bus one transaction at a time:
 //
@@ -12,8 +12,8 @@
 //
 // A hart only drives the shared memory bus in its LOAD/STORE/AMO states, so the
 // SoC arbiter can grant the DRAM / atomic unit to exactly one hart per cycle.
-// It reuses ONLY the family's stateless math leaf cells (gandiva_alu,
-// gandiva_muldiv, gandiva_immgen, gandiva_regfile) — everything else (control
+// It reuses ONLY the family's stateless math leaf cells (three_sipp_esr_alu,
+// three_sipp_esr_muldiv, three_sipp_esr_immgen, three_sipp_esr_regfile) — everything else (control
 // FSM, forwarding-free multi-cycle datapath, the atomic-bus master, and the
 // custom SMP-sync instruction decode) is MIST-EP3's own.
 //
@@ -45,10 +45,10 @@
 // Instruction encoding (custom-0, R-type layout):
 //   [6:0]=0x0B  [11:7]=rd  [14:12]=funct3  [19:15]=rs1  [24:20]=rs2  [31:25]=0
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module mist_ep3_core
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   parameter logic [XLEN-1:0] HART_ID    = 32'h0,
   parameter logic [XLEN-1:0] RESET_PC   = 32'h0
@@ -200,7 +200,7 @@ module mist_ep3_core
   wire [31:0] rvc_instr32;
   wire        rvc_is_c;
   wire        rvc_illegal;
-  gandiva_rvc u_rvc (
+  three_sipp_esr_rvc u_rvc (
     .instr16(half_at_pc), .instr32(rvc_instr32),
     .is_compressed(rvc_is_c), .decomp_illegal(rvc_illegal)
   );
@@ -231,12 +231,12 @@ module mist_ep3_core
   wire            rf_we  = debug_mode ? dbg_gpr_we : wb_we;
   wire [4:0]      rf_wa  = debug_mode ? dbg_gpr_wa : wb_rd;
   wire [XLEN-1:0] rf_wd  = debug_mode ? dbg_gpr_wd : wb_val;
-  gandiva_regfile #(.WRITE_FIRST(0)) u_rf (
+  three_sipp_esr_regfile #(.WRITE_FIRST(0)) u_rf (
     .clk(clk), .ra1(rf_ra1), .ra2(rs2), .rd1(rf_rd1), .rd2(rf_rd2),
     .we(rf_we), .wa(rf_wa), .wd(rf_wd)
   );
 `else
-  gandiva_regfile #(.WRITE_FIRST(0)) u_rf (
+  three_sipp_esr_regfile #(.WRITE_FIRST(0)) u_rf (
     .clk(clk), .ra1(rs1), .ra2(rs2), .rd1(rf_rd1), .rd2(rf_rd2),
     .we(wb_we), .wa(wb_rd), .wd(wb_val)
   );
@@ -249,7 +249,7 @@ module mist_ep3_core
   // Immediates
   // ==========================================================================
   logic [XLEN-1:0] imm_i, imm_s, imm_b, imm_u, imm_j;
-  gandiva_immgen u_imm (
+  three_sipp_esr_immgen u_imm (
     .instr(instr), .imm_i(imm_i), .imm_s(imm_s),
     .imm_b(imm_b), .imm_u(imm_u), .imm_j(imm_j)
   );
@@ -357,7 +357,7 @@ module mist_ep3_core
   end
 
   logic [XLEN-1:0] alu_y;
-  gandiva_alu u_alu (.op(alu_op), .a(a_q), .b(alu_b), .y(alu_y));
+  three_sipp_esr_alu u_alu (.op(alu_op), .a(a_q), .b(alu_b), .y(alu_y));
 
   // effective address (loads/stores/AMO): rs1 + imm  (AMO uses rs1 directly)
   wire [XLEN-1:0] mem_addr = (is_custom || is_stdamo) ? a_q : alu_y;
@@ -384,7 +384,7 @@ module mist_ep3_core
   logic            md_start;
   logic            md_busy, md_done;
   logic [XLEN-1:0] md_result;
-  gandiva_muldiv u_md (
+  three_sipp_esr_muldiv u_md (
     .clk(clk), .rst(rst), .start(md_start), .op(md_op),
     .a(a_q), .b(b_q), .busy(md_busy), .done(md_done), .result(md_result)
   );

@@ -5,7 +5,7 @@
 // This is a real SMP substrate, not a single-hart bring-up:
 //
 //   * TWO mist_ep3_core harts (hart 0 and hart 1) — each a DISTINCT multi-cycle
-//     RV32IM core (see mist_ep3_core.sv), NOT gandiva_core.
+//     RV32IM core (see mist_ep3_core.sv), NOT three_sipp_esr_core.
 //   * ONE shared DRAM @0x8000_0000 both harts load/store into.
 //   * A shared IMEM @0 both harts fetch the same program from; each discovers
 //     its identity with the custom MHART instruction (rd = HART_ID).
@@ -34,10 +34,10 @@
 //     +0x08 RW  mbox     — 1-word inter-hart mailbox
 //     +0x0C R   status   — bit0 = mbox_pending (set on write, cleared on read)
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module mist_ep3_soc
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS  = 8192,
   parameter int unsigned DRAM_WORDS  = 8192,

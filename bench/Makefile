@@ -72,12 +72,12 @@ NUM_RUNS      ?= 1000
 
 # ---- Verilator Sources ------------------------------------------------------
 VERILATOR_SV := \
-    shared/three_sipp_esr/rtl/gandiva_pkg.sv \
-    shared/three_sipp_esr/rtl/gandiva_alu.sv \
-    shared/three_sipp_esr/rtl/gandiva_regfile.sv \
-    shared/three_sipp_esr/rtl/gandiva_muldiv.sv \
-    shared/three_sipp_esr/rtl/gandiva_immgen.sv \
-    shared/three_sipp_esr/rtl/gandiva_rvc.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_pkg.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_alu.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_regfile.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_muldiv.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_immgen.sv \
+    shared/three_sipp_esr/rtl/three_sipp_esr_rvc.sv \
     rtl/mist_ep3_core.sv \
     bench/verilator/bench_top.sv
 

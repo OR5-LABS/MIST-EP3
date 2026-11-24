@@ -21,10 +21,10 @@
 // tohost==1 with zero errors and >0 retirements => "RVFI: PASS".
 // ============================================================================
 `timescale 1ns/1ps
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module tb_mist_ep3_rvfi
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 ;
   localparam int AW = 15;                 // 2^15 words = 128KB flat RAM
   localparam logic [31:0] TOHOST_ADDR = 32'h2000_0000;

@@ -51,10 +51,10 @@ skip_reason() {
 }
 
 echo "Building MIST-EP3 ISA testbench (single-hart mist_ep3_soc)..."
-if [ ! -x sim/Vtb_mist_ep3_isa ] || [ "$G/gandiva_pkg.sv" -nt sim/Vtb_mist_ep3_isa ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_isa ] || [ rtl/mist_ep3_soc.sv -nt sim/Vtb_mist_ep3_isa ] || [ tb/tb_mist_ep3_isa.sv -nt sim/Vtb_mist_ep3_isa ]; then
+if [ ! -x sim/Vtb_mist_ep3_isa ] || [ "$G/three_sipp_esr_pkg.sv" -nt sim/Vtb_mist_ep3_isa ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_isa ] || [ rtl/mist_ep3_soc.sv -nt sim/Vtb_mist_ep3_isa ] || [ tb/tb_mist_ep3_isa.sv -nt sim/Vtb_mist_ep3_isa ]; then
   if ! "$VERILATOR" --binary --timing -Wno-fatal -I"$G" -Irtl \
-        "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-        "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+        "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+        "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
         rtl/mist_ep3_core.sv rtl/mist_ep3_soc.sv tb/tb_mist_ep3_isa.sv -o ../sim/Vtb_mist_ep3_isa > "$BUILD/verilator.log" 2>&1; then
     cat "$BUILD/verilator.log" || true
     echo "ERROR: verilator could not build sim/Vtb_mist_ep3_isa"
