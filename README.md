@@ -57,14 +57,15 @@ Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7
 | Component / Target | Slice LUTs | Logic LUTs | Memory LUTs | Registers (FF) | DSP48E1 | Block RAM | LUT Utilization |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **MIST-EP3 Core (OOC)** | **2,372** | 2,324 | 48 | **1,008** | **12** | **0** | **3.7%** |
+
 ## Benchmark Metrics
 
 Measured in cycle-accurate Verilator simulation and bare-metal execution on physical FPGA silicon targeting the **Digilent Arty A7-100T** (`xc7a100tcsg324-1`).
 
 | Benchmark | Simulation (Verilator) | FPGA (Arty A7-100T @ 50 MHz) |
 | :--- | :--- | :--- |
-| **CoreMark 1.0** (10 iterations) | **0.7405 CoreMark/MHz** (~0.74) (1,350,350.7 cycles/iter, CRC Validated) | **0.74 CoreMark/MHz** (37.02 CoreMark) |
-| **Dhrystone 2.1** (1,000 runs) | **0.259 DMIPS/MHz** (CPI = 4.449, 456 Dhrystones/sec/MHz) | **0.259 DMIPS/MHz** (12.95 DMIPS) |
+| **CoreMark 1.0** (10 iterations) | **0.7405 CoreMark/MHz** (~0.74) (1,350,350.7 cycles/iter, CRC Validated) | **0.7405 CoreMark/MHz** (37.03 CoreMark, 1,350,350.7 cycles/iter, CRC Validated) |
+| **Dhrystone 2.1** (1,000 runs) | **0.259 DMIPS/MHz** (CPI = 4.449, 456 Dhrystones/sec/MHz) | **0.259 DMIPS/MHz** (12.95 DMIPS, 456 Dhrystones/sec/MHz) |
 
 ```bash
 # Run CoreMark simulation
