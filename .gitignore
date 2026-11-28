@@ -59,10 +59,16 @@ coremark/
 dhrystone/
 embench/
 bench/
-arch-test/
 compliance/
 isa/
 run_arch_test.sh
 
 # Required by run_isa.sh / CI: keep tracked
 !/isa/
+
+# RISC-V Architecture Test: fetched/linked suite and build output (runner,
+# Makefile and target/ stay tracked)
+arch-test/build/
+arch-test/riscv-arch-test
+arch-test/riscv-test-suite
+arch-test/riscv-test-env

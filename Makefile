@@ -1,6 +1,6 @@
 # Makefile -- top-level entry point for MIST-EP3 workflows
 
-.PHONY: all sim coremark dhrystone bench isa test clean help
+.PHONY: all sim arch coremark dhrystone bench isa test clean help
 
 all: sim
 
@@ -19,6 +19,9 @@ bench:
 isa:
 	./run_isa.sh
 
+arch:
+	$(MAKE) -C arch-test test
+
 test:
 	./run_tests.sh
 
@@ -34,5 +37,6 @@ help:
 	@echo "  make coremark     run CoreMark 1.0 benchmark (via Verilator)"
 	@echo "  make bench        run full Verilator benchmark suite & generate report"
 	@echo "  make isa          run official Berkeley riscv-tests ISA suites (RV32IMA)"
+	@echo "  make arch         run the official RISC-V Architecture Test suite (riscv-arch-test 2.7.4)"
 	@echo "  make test         run full regression check (expected.txt)"
 	@echo "  make clean        clean simulation & benchmark artifacts"
