@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build & run the MIST-EP3 multi-core / HPC smoke under Verilator.
 # Exits non-zero if the build fails or the testbench does not report PASS.
+# './build.sh arch' builds the architecture-test simulator and runs the
+# official riscv-arch-test suite instead (arch-sim: build only).
 set -uo pipefail
 cd "$(dirname "$0")"
 G=shared/three_sipp_esr/rtl
@@ -19,6 +21,25 @@ GCC="${RISCV_GCC:-riscv-none-elf-gcc}"
 PREFIX="${GCC%gcc}"
 OBJCOPY="${PREFIX}objcopy"
 PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
+
+# ---- RISC-V Architecture Test (official riscv-arch-test 2.7.4) ---------------
+ACTION="${1:-}"
+if [[ "$ACTION" == "arch-sim" || "$ACTION" == "arch" ]]; then
+  mkdir -p sim
+  echo "Building MIST-EP3 (hart 0, NH=1) architecture-test simulator..."
+  "$VERILATOR" --binary --timing -Wno-lint -Wno-UNOPTFLAT -Wno-fatal -j 0 \
+    -I"$G" -Irtl -Itb \
+    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+    "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
+    rtl/mist_ep3_core.sv rtl/mist_ep3_soc.sv \
+    tb/tb_mist_ep3_arch.sv --top-module tb_mist_ep3_arch --Mdir sim -o tb_mist_ep3_arch \
+    > sim/verilator_arch.log 2>&1 || { cat sim/verilator_arch.log; echo "ERROR: arch simulator build failed"; exit 1; }
+  if [[ "$ACTION" == "arch" ]]; then
+    echo "Running RISC-V Architecture Test suite..."
+    exec "$PYTHON" arch-test/run_arch_test.py "${@:2}"
+  fi
+  exit 0
+fi
 
 mkdir -p sim programs/build build/test-logs
 
