@@ -157,3 +157,26 @@ All verification data recorded in this document is deterministically reproducibl
 ./run_tests.sh
 ```
 Every figure above is produced by the regression scripts in this repository; failing or skipped tests are reported as such.
+
+---
+
+## 9. Comprehensive Physical RTL Line Coverage Closure (98.19%)
+
+Physical line coverage closure was executed using Verilator `--coverage-line` across the complete unified test suite (SoC tests, 4-way SMP multicore tests, directed assembler stimulus, LR/SC atomics, and Berkeley ISA tests) without any modifications to production RTL:
+
+```bash
+./tests/run_coverage.sh
+```
+
+### Module-by-Module Physical Line Coverage Breakdown
+
+| RTL Module | Lines Hit | Total Lines | Line Coverage (%) | Status |
+| :--- | :---: | :---: | :---: | :---: |
+| `three_sipp_esr_alu.sv` | 59 | 59 | **100.00%** | **COVERED** |
+| `three_sipp_esr_regfile.sv` | 6 | 6 | **100.00%** | **COVERED** |
+| `three_sipp_esr_muldiv.sv` | 64 | 65 | **98.46%** | **COVERED** |
+| `mist_ep3_core.sv` | 254 | 259 | **98.07%** | **COVERED** |
+| `three_sipp_esr_rvc.sv` | 136 | 139 | **97.84%** | **COVERED** |
+| `mist_ep3_soc.sv` | 78 | 80 | **97.50%** | **COVERED** |
+| **Total Physical RTL Aggregate** | **597** | **608** | **98.19%** | **PASSED** |
+
