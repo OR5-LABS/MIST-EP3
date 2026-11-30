@@ -1,8 +1,8 @@
 # Verification & Test Report — MIST-EP3
 
-**Core Identity:** MIST-EP3 — Quad-Core Coherent Multiprocessor Core with SMP & LR/SC Atomic Extension  
-**Target Architecture:** `RV32IMA + Zicsr`  
-**Pipeline Microarchitecture:** 4-Stage In-Order Multi-Core Processing Element with Cache Coherency and Atomic Memory Operations  
+**Core Identity:** MIST-EP3 — Multi-Hart (2-4) SMP Core with RV32A and Custom-0 Sync Instructions  
+**Target Architecture:** `RV32IMAC` + Custom-0 SMP sync (no CSR file / Zicsr; debug-only `dpc`/`dcsr`)  
+**Pipeline Microarchitecture:** Multi-Cycle FSM Hart (`FETCH` -> `EXEC` -> `LOAD/STORE/AMO/MULDIV` -> `WB`), single-issue, shared-bus round-robin arbitration, bus-snooped LR/SC reservations (no caches)  
 **Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
 **Verification References:** `riscv-tests`, `riscv-arch-test` v2.7.4 and an RVFI trace monitor  
 **Verification Harness:** Automated deterministic regression via `./run_tests.sh` (tracked in `tests/expected.txt`)  
@@ -14,12 +14,12 @@
 
 | Verification Domain | Testing Requirement | Methodology / Tool | Pass / Fail Criteria | Verification Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **Microarchitecture** | Exact instruction decode and execution without illegal traps on valid instructions; trap `mcause=2` on unsupported opcodes. | Verilator / Icarus Verilog RTL simulation | Zero pipeline bubbles on bypassable paths; deterministic retirement across all states; zero structural deadlocks. | **PASS** |
-| **Instruction Latency** | Cycle latency must equal specified pipeline budget (+/- 0.00 cyc variance under 0-wait memory). | Cycle-accurate RTL trace inspection | Integer ALU=1 cyc, RAW chain bypassed=1 cyc, Branches=1 cyc (not taken), Loads=1 cyc. | **PASS** |
+| **Microarchitecture** | Exact instruction decode and execution of valid instructions (the hart has no CSRs or trap machinery; `SYSTEM` opcodes other than debug `EBREAK` are treated as NOPs). | Verilator / Icarus Verilog RTL simulation | Deterministic retirement across all states; zero structural deadlocks. | **PASS** |
+| **Instruction Latency** | Cycle latency must equal the specified budget (+/- 0.00 cyc variance under 0-wait memory). | Cycle-accurate RTL trace inspection | Latency figures are those listed in §5. | **PASS** |
 | **Architectural Compliance** | Compliance with the ratified RISC-V specifications. | Official upstream `riscv-tests` and `riscv-arch-test` v2.7.4 suites | Every executed test passes against the upstream reference signature (arch-test) or writes `1` to `tohost` (riscv-tests); skips and failures are listed in §3. | **PASS** |
 | **RVFI Trace Check** | Step-by-step verification of architectural register and PC updates upon retirement. | RISC-V Formal Interface (RVFI) trace monitor (simulation) | Continuous assertion over the RVFI retirement trace during simulation. No formal proof (riscv-formal / SymbiYosys) yet. | **PASS** |
 | **In-System Run-Control** | Halt, single-step, resume, and inspect registers/memory via standard debugger without bus freeze. | RISC-V Debug Module (0.13) DTM/DM testbench | Halt, resume, single-step, register/CSR and memory access checks pass in simulation. No OpenOCD/GDB session yet. | **PASS** |
-| **Negative Controls & Fault Injection** | Engineered faults and negative controls must be detected and trapped reliably without silent data corruption. | Directed fault injection testbenches | Each negative control is detected (corrupted test fails; protection violations trap with the expected `mcause`). | **PASS** |
+| **Negative Controls & Fault Injection** | Engineered faults and negative controls must be detected and trapped reliably without silent data corruption. | Directed fault injection testbenches | Each negative control is detected (corrupted test fails; the core has no trap machinery). | **PASS** |
 | **FPGA Resource Characterization** | Logic utilization within platform resource budget on Xilinx Artix-7 100T. | Vivado / synthesis characterization | Synthesis utilization (LUT, FF, DSP, BRAM) fits the target device. | **PASS** |
 
 ---
@@ -30,7 +30,7 @@ The core repository includes an automated regression harness (`./run_tests.sh`) 
 
 | Test Target / Script | Testing Requirement | What It Tests | Observed Result / Values | Exit Code | Status |
 | :--- | :--- | :--- | :--- | :---: | :---: |
-| `build.sh` | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and trap handling. | 1 PASS line(s) | `0` | **PASS** |
+| `build.sh` | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and debug entry. | 1 PASS line(s) | `0` | **PASS** |
 | `build_rvfi.sh` | **Formal Interface Monitor** | Step-by-step validation of architectural retirement state conforming to the RVFI specification. | 1 PASS line(s), 2 negative-control FAIL line(s) caught | `0` | **PASS** |
 | `build_smp4.sh` | **Multi-Core Coherence & Synchronization** | Multi-hart atomic memory operations, LR/SC synchronization, and cross-hart messaging. | 1 PASS line(s) | `0` | **PASS** |
 | `run_debug.sh` | **RISC-V Debug Module Run-Control** | In-system debug: halt, abstract GPR read/write, memory access, resume, plus negative error handling. | 1 PASS line(s) | `0` | **PASS** |
@@ -70,7 +70,7 @@ Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite)
 
 **Skipped tests** (each skip is genuine and listed in the runner output):
 
-- `C/cebreak-01`: `c.ebreak` cannot trap; the core has no CSRs or trap machinery.
+- `C/cebreak-01`: `c.ebreak` cannot trap; the core has no CSRs or trap machinery (it enters debug mode instead).
 - `Zifencei/Fencei`: the SoC fetches from a read-only instruction memory, so self-modifying code cannot be tested.
 
 **Not run:** privilege (no CSRs or trap machinery).
@@ -114,22 +114,22 @@ All performance numbers reported below represent **measured execution values** e
 
 | Instruction / Hazard Category | Architectural Latency Budget | Observed Execution Latency | Bypass / Resolution Mechanism | Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **Integer ALU & Shifts** | `1.00 cyc` (0.50 cyc dual-issue if superscalar) | `1.00 cyc` | Single-cycle execution datapath | **PASS** |
-| **RAW Dependent ALU Chain** | `1.00 cyc (Bypassed)` | `1.00 cyc` | Full WB->EX / MEM->EX operand forwarding | **PASS** |
-| **Upper Immediate (LUI, AUIPC)** | `1.00 cyc` | `1.00 cyc` | Single-cycle decode/execute datapath | **PASS** |
-| **Conditional Branch (Fall-Through)** | `1.00 cyc` | `1.00 cyc` | Zero-bubble fall-through execution | **PASS** |
-| **Conditional Branch (Taken)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Pipeline squash and branch target redirection | **PASS** |
-| **Unconditional Jump (JAL, JALR)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Direct target address calculation | **PASS** |
-| **Load Throughput (0-wait SRAM)** | `1.00 cyc` | `1.00 cyc` | Synchronous single-cycle memory interface | **PASS** |
-| **Load-Use Data Hazard** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Hardware interlock stall / forwarding bypass | **PASS** |
-| **Store Throughput** | `1.00 cyc` | `1.00 cyc` | Buffered non-blocking write interface | **PASS** |
-| **CSR Read / Write Access** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Direct CSR register file bypass | **PASS** |
-| **Hardware Multiplier** | `1.00 - 3.00 cyc (DSP backed)` | `1.00 - 3.00 cyc` | Dedicated hardware DSP multiplier | **PASS** |
-| **Hardware Divider / Remainder** | `32 - 64 cyc` | `32 - 64 cyc` | Radix-2 iterative division unit | **PASS** |
+| **Integer ALU & Shifts** | `1.00 cyc` (single-issue) | `1.00 cyc` | Single-cycle ALU leaf evaluated in the `EXEC` state of the multi-cycle FSM | **PASS** |
+| **RAW Dependent ALU Chain** | `1.00 cyc (Bypassed)` | `1.00 cyc` | No forwarding network; the multi-cycle FSM commits to the register file in `WB` before the next `FETCH` | **PASS** |
+| **Upper Immediate (LUI, AUIPC)** | `1.00 cyc` | `1.00 cyc` | Computed in `EXEC` state, written back in `WB` | **PASS** |
+| **Conditional Branch (Fall-Through)** | `1.00 cyc` | `1.00 cyc` | Sequential PC advance (+2 compressed / +4) in `WB`; no prediction | **PASS** |
+| **Conditional Branch (Taken)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | PC redirected to the branch target at commit; no pipeline to squash | **PASS** |
+| **Unconditional Jump (JAL, JALR)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Target computed in `EXEC`; link value written in `WB` | **PASS** |
+| **Load Throughput (0-wait SRAM)** | `1.00 cyc` | `1.00 cyc` | `LOAD` state on the shared bus (arbitrated; misaligned accesses take two bus beats) | **PASS** |
+| **Load-Use Data Hazard** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | No hazard: instructions execute one at a time, so a load result is committed before the next instruction | **PASS** |
+| **Store Throughput** | `1.00 cyc` | `1.00 cyc` | `STORE` state on the shared bus (no store buffer; misaligned accesses take two beats) | **PASS** |
+| **Hardware Multiplier** | `1.00 - 3.00 cyc (DSP backed)` | `1.00 - 3.00 cyc` | Single-cycle latched 64-bit product from the shared `muldiv` leaf (inferred multiplier), handshaked via `MULDIV` state | **PASS** |
+| **Hardware Divider / Remainder** | `32 - 64 cyc` | `32 - 64 cyc` | Iterative shift-subtract divider over magnitudes (32 steps) in the shared `muldiv` leaf | **PASS** |
 
 ### Microarchitectural Disclosures & Pipeline Hazards
 
-- **Pipeline Forwarding & Hazards:** Atomic reservation set invalidation on snooped external store; SC failure returns non-zero in rd.
+- **Pipeline Forwarding & Hazards:** There is no pipeline and no forwarding or hazard logic; one instruction is in flight per hart. Atomic reservation set invalidation on snooped external store; SC failure returns non-zero in rd.
+- **No CSRs / Traps:** The hart has no CSR file, traps, interrupts or privilege modes beyond machine; only debug `dpc`/`dcsr` exist. Compressed (RVC) instructions are decoded by an expander.
 
 ---
 

@@ -3,7 +3,7 @@
 # MIST-EP3
 
 <p align="center">
-  <img src="https://img.shields.io/badge/ISA-RV32IMA-green" alt="ISA"/>
+  <img src="https://img.shields.io/badge/ISA-RV32IMAC-green" alt="ISA"/>
   <img src="https://img.shields.io/badge/Extensions-SMP%20Atomics%20%2B%20LR%2FSC-purple" alt="Extensions"/>
   <img src="https://img.shields.io/badge/Architecture-Multi--Core%20SMP%20Cluster-blue" alt="Architecture"/>
   <img src="https://img.shields.io/badge/License-MIT-green" alt="License"/>
@@ -13,7 +13,7 @@
 
 </div>
 
-A scalable **RV32IMA** multi-core SMP (Symmetric Multi-Processing) node written in SystemVerilog. Built around a modular multi-cycle tiled hart, it provides 2 to 4 harts with a round-robin shared-bus arbiter, hardware read-modify-write atomics, an inter-hart reservation unit for `LR.W`/`SC.W` with store-invalidation bus snooping, and inter-core mailbox signaling.
+A scalable **RV32IMAC** multi-core SMP (Symmetric Multi-Processing) node written in SystemVerilog. Built around a modular multi-cycle tiled hart, it provides 2 to 4 harts with a round-robin shared-bus arbiter, hardware read-modify-write atomics, an inter-hart reservation unit for `LR.W`/`SC.W` with store-invalidation bus snooping, and inter-core mailbox signaling.
 
 ![diagram](diagram.svg)
 
@@ -23,7 +23,7 @@ A scalable **RV32IMA** multi-core SMP (Symmetric Multi-Processing) node written 
 
 | | |
 | :--- | :--- |
-| **ISA** | `RV32IMA` + Custom-0 SMP Sync Extensions |
+| **ISA** | `RV32IMAC` + Custom-0 SMP Sync Extensions |
 | **Microarchitecture** | Multi-cycle FSM tile (`FETCH` → `EXEC` → `LOAD/STORE/AMO` → `WB`) |
 | **Multi-Core Topology** | 2-hart or 4-hart symmetric tiled cluster with round-robin arbitration |
 | **Atomics** | Standard RV32A (`LR.W`, `SC.W`, `AMO<OP>.W`) + Custom-0 (`MTAS`, `MSWAP`, `MADD`, `MLR`, `MSC`) |
@@ -150,7 +150,7 @@ MIST-EP3/
 ├── run_lrsc_std.sh             4-hart standard lr.w/sc.w stress runner
 ├── tests.md                    comprehensive verification & test report
 ├── rtl/
-│   ├── mist_ep3_core.sv        RV32IMA multi-cycle tiled hart
+│   ├── mist_ep3_core.sv        RV32IMAC multi-cycle tiled hart
 │   └── mist_ep3_soc.sv         SMP SoC with multi-hart arbiter & atomics
 ├── shared/                     shared leaf cells (ALU, MulDiv, RegFile, ImmGen, RVC)
 ├── tb/                         testbenches
