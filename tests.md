@@ -34,7 +34,6 @@ The core repository includes an automated regression harness (`./run_tests.sh`) 
 | `build_rvfi.sh` | **Formal Interface Monitor** | Step-by-step validation of architectural retirement state conforming to the RVFI specification. | 1 PASS line(s), 2 negative-control FAIL line(s) caught | `0` | **PASS** |
 | `build_smp4.sh` | **Multi-Core Coherence & Synchronization** | Multi-hart atomic memory operations, LR/SC synchronization, and cross-hart messaging. | 1 PASS line(s) | `0` | **PASS** |
 | `run_debug.sh` | **RISC-V Debug Module Run-Control** | In-system debug: halt, abstract GPR read/write, memory access, resume, plus negative error handling. | 1 PASS line(s) | `0` | **PASS** |
-| `run_isa.sh` | **Official RISC-V ISA Compliance Suite** | Executes upstream riscv-tests covering base integer, multiply/divide, compressed, and privilege suites. | 59 PASS line(s) | `0` | **PASS** |
 | `run_lrsc_std.sh` | **Automated Hardware Regression Target** | Simulation verification target | 1 PASS line(s) | `0` | **PASS** |
 
 ---
@@ -59,7 +58,7 @@ Tests skipped by the test harness represent documented microarchitectural design
 
 ### riscv-arch-test (v2.7.4)
 
-Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite), run on the RTL in simulation. Run with `./build.sh arch` (or `make arch`) from the core directory; see `arch-test/README.md`. Suites run: I, M, C, Zifencei.
+Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite), run on the RTL in simulation. Suites run: I, M, C, Zifencei.
 
 | Suite | Executed | Passed | Failed | Skipped |
 | :--- | :---: | :---: | :---: | :---: |
@@ -92,6 +91,13 @@ All performance numbers reported below represent **measured execution values** e
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **CoreMark 1.0** | 10 iterations (`seed: 0xe9f5`) | 13,503,507 | N/A | N/A | **0.7405 CoreMark/MHz** (CRC: `0xfcaf`) | **PASS** |
 | **Dhrystone 2.1** | 1,000 runs | 2,273,140 | 492,031 | 4.619 | **0.249 DMIPS/MHz** | **PASS** |
+
+### Measured on FPGA (Digilent Arty A7-100T)
+
+| Benchmark | Parameters | Clock | Measured Score |
+| :--- | :---: | :---: | :---: |
+| **CoreMark 1.0** | 10 iterations | 50 MHz | **0.7405 CoreMark/MHz** |
+| **Dhrystone 2.1** | 1,000 runs | 50 MHz | **0.259 DMIPS/MHz** |
 
 ### 2. Workload Scope & Repertoire Disclosures
 

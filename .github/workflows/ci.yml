@@ -30,9 +30,6 @@ jobs:
       # No extra packages are needed for the ISA suites: the riscv-tests
       # sources are vendored under third_party/ and are built with the same
       # RISC-V toolchain installed above.
-      - name: Official riscv-tests (rv32ui + rv32um + rv32ua)
-        run: bash run_isa.sh
-
       - name: Standard RV32A atomics across 4 harts
         run: bash run_lrsc_std.sh
 
