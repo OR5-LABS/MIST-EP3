@@ -4,8 +4,8 @@
 //
 // This is a real SMP substrate, not a single-hart bring-up:
 //
-//   * TWO mist_ep3_core harts (hart 0 and hart 1) — each a DISTINCT multi-cycle
-//     RV32IM core (see mist_ep3_core.sv), NOT three_sipp_esr_core.
+//   * NH (2 to 4) mist_ep3_core harts — each a DISTINCT multi-cycle
+//     RV32IMAC core (see mist_ep3_core.sv), NOT three_sipp_esr_core.
 //   * ONE shared DRAM @0x8000_0000 both harts load/store into.
 //   * A shared IMEM @0 both harts fetch the same program from; each discovers
 //     its identity with the custom MHART instruction (rd = HART_ID).
@@ -41,7 +41,7 @@ module mist_ep3_soc
 #(
   parameter int unsigned IMEM_WORDS  = 8192,
   parameter int unsigned DRAM_WORDS  = 8192,
-  parameter int unsigned NH          = 4,          // number of harts (2 or 4)
+  parameter int unsigned NH          = 4,          // number of harts (2 to 4)
   parameter logic [XLEN-1:0] SMP_BASE    = 32'h1000_0000,
   parameter logic [XLEN-1:0] TOHOST_ADDR = 32'h2000_0000,
   parameter logic [XLEN-1:0] DRAM_BASE   = 32'h8000_0000,
@@ -57,7 +57,11 @@ module mist_ep3_soc
   output logic [XLEN-1:0]   retire_instr,
   output logic              retire_rd_we,
   output logic [4:0]        retire_rd,
-  output logic [XLEN-1:0]   retire_rd_val
+  output logic [XLEN-1:0]   retire_rd_val,
+  // fault report of every hart, see mist_ep3_core.sv
+  output logic [NH-1:0]     fault_valid,
+  output logic [3:0]        fault_cause [NH],
+  output logic [XLEN-1:0]   fault_pc    [NH]
 );
   // NUM_HARTS is exposed to software (MMIO +0x4) as the runtime hart count.
   localparam logic [31:0] NUM_HARTS = NH[31:0];
@@ -117,7 +121,8 @@ module mist_ep3_soc
         .amo_rdata (h_amo_rdata[gi]),  .amo_gnt(h_amo_gnt[gi]),
         .retire_valid(h_ret_v[gi]),  .retire_pc(h_ret_pc[gi]),
         .retire_instr(h_ret_ins[gi]),.retire_rd_we(h_ret_we[gi]),
-        .retire_rd(h_ret_rd[gi]),    .retire_rd_val(h_ret_val[gi])
+        .retire_rd(h_ret_rd[gi]),    .retire_rd_val(h_ret_val[gi]),
+        .fault_valid(fault_valid[gi]), .fault_cause(fault_cause[gi]), .fault_pc(fault_pc[gi])
       );
     end
   endgenerate
@@ -205,18 +210,18 @@ module mist_ep3_soc
     if (!found) gnt = '0;
   end
 
-  // take the lock when a hart that is mid-RMW is granted; drop it when that
-  // hart lowers bus_lock (its write beat has committed).
+  // Every grant decides about the lock anew: a hart that is granted with bus_lock
+  // set owns the bus from the next cycle on, also when the previous owner has only
+  // just finished. (The owner's write beat sets it once more; the owner lowers
+  // bus_lock in the next cycle, so this does not hold anybody up.)
   always_ff @(posedge clk) begin
     if (rst) begin
       lock_held <= 1'b0;
       lock_hart <= '0;
-    end else if (!lock_held) begin
-      if (|gnt && h_bus_lock[sel_idx]) begin
-        lock_held <= 1'b1;
-        lock_hart <= sel_idx;
-      end
-    end else if (!h_bus_lock[lock_hart]) begin
+    end else if (|gnt) begin
+      lock_held <= h_bus_lock[sel_idx];
+      lock_hart <= sel_idx;
+    end else if (!lock_active) begin
       lock_held <= 1'b0;
     end
   end
@@ -303,7 +308,8 @@ module mist_ep3_soc
         in_smp  ? smp_rdata      : 32'h0;
 
   // atomic OLD value (read from DRAM at the atomic address).
-  wire [XLEN-1:0] amo_old = dram[amo_idx];
+  // Outside the shared memory it reads zero and writes nothing.
+  wire [XLEN-1:0] amo_old = in_dram ? dram[amo_idx] : 32'h0;
 
   // Value returned to the issuing hart's rd:
   //   MSC  -> 0 on success, 1 on failure (SC-style status)
@@ -361,7 +367,7 @@ module mist_ep3_soc
   // somebody else writes the reserved word.  The writing hart is masked out:
   // its own store already clears its reservation in the core.
   // ==========================================================================
-  wire            wr_commit = in_dram & (amo_writes | sel_we);
+  wire            wr_commit = (in_dram & amo_writes) | sel_we;     // the mailbox can be reserved too
   wire [XLEN-1:0] wr_addr   = amo_writes ? sel_amo_addr : sel_addr;
   generate
     for (gi = 0; gi < NH; gi = gi + 1) begin : g_snoop
@@ -416,7 +422,7 @@ module mist_ep3_soc
         if (in_dram) begin
           dram[dram_idx] <= merged;
         end else if (in_smp && smp_off == 4'h8) begin
-          mbox         <= sel_wd;
+          for (int b = 0; b < 4; b = b + 1) if (sel_be[b]) mbox[8*b +: 8] <= sel_wd[8*b +: 8];
           mbox_pending <= 1'b1;
         end else if (in_smp && smp_off == 4'hC) begin
           mbox_pending <= 1'b0;

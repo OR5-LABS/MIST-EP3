@@ -88,6 +88,13 @@ module mist_ep3_core
   output logic [4:0]        retire_rd,
   output logic [XLEN-1:0]   retire_rd_val,
 
+  // ---- fault report: one pulse for every instruction that was not executed --
+  // The hart has no trap handler: it goes on with the next instruction, and the
+  // system decides what to do (reset, log, stop).
+  output logic              fault_valid,
+  output logic [3:0]        fault_cause,   // 2 not implemented, 3 EBREAK, 4 misaligned LR, 6 other misaligned atomic, 11 ECALL
+  output logic [XLEN-1:0]   fault_pc,
+
   // ---- RVFI retirement port (RISC-V Formal Interface) ----------------------
   // Single channel: MIST-EP3's hart retires exactly one instruction at a time (the
   // multi-cycle FSM commits in S_WB), so one correct channel is complete.  All
@@ -333,12 +340,40 @@ module mist_ep3_core
           endcase
         end
       end
-      OP_SYSTEM:  is_system = 1;   // treated as NOP here (no CSRs in MIST-EP3 hart)
+      OP_SYSTEM:  is_system = 1;   // no CSRs: ECALL, EBREAK, WFI
       OP_CUSTOM0: is_custom = 1;
       OP_STD_AMO: is_stdamo = 1;   // RV32A: LR.W/SC.W/AMO<op>.W
-      default: ; // NOP
+      default: ;
     endcase
   end
+
+  // ==========================================================================
+  // Encodings that this hart does not implement. They change nothing and are
+  // reported as a fault.
+  // ==========================================================================
+  wire  amo_known = (is_lr && rs2 == 5'd0) || is_sc || amo_f5 == 5'b00001 || amo_f5 == 5'b00000 || amo_f5 == 5'b00100 || amo_f5 == 5'b01100 ||
+                    amo_f5 == 5'b01000 || amo_f5 == 5'b10000 || amo_f5 == 5'b10100 || amo_f5 == 5'b11000 || amo_f5 == 5'b11100;
+  logic illegal;
+  always_comb begin
+    unique case (opcode)
+      OP_LUI, OP_AUIPC, OP_JAL: illegal = 1'b0;
+      OP_JALR:    illegal = (funct3 != 3'b000);
+      OP_BRANCH:  illegal = (funct3 == 3'b010) || (funct3 == 3'b011);
+      OP_LOAD:    illegal = (funct3 == 3'b011) || (funct3 == 3'b110) || (funct3 == 3'b111);
+      OP_STORE:   illegal = (funct3 > 3'b010);
+      OP_OPIMM:   illegal = (funct3 == 3'b001 && funct7 != 7'd0) || (funct3 == 3'b101 && funct7 != 7'd0 && funct7 != 7'b0100000);
+      OP_OP:      illegal = !(funct7 == 7'd0 || funct7 == 7'd1 || (funct7 == 7'b0100000 && (funct3 == 3'b000 || funct3 == 3'b101)));
+      OP_FENCE:   illegal = (funct3[2:1] != 2'b00);
+      OP_SYSTEM:  illegal = !(instr == 32'h0000_0073 || instr == 32'h0010_0073 || instr == 32'h1050_0073);   // ECALL, EBREAK, WFI
+      OP_STD_AMO: illegal = (funct3 != 3'b010) || !amo_known;
+      OP_CUSTOM0: illegal = (funct7 != 7'd0) || (funct3 > 3'b101);
+      default:    illegal = 1'b1;
+    endcase
+  end
+  wire  is_fence  = (opcode == OP_FENCE);           // memory accesses are always in order: nothing to do
+  wire  amo_mis   = (is_stdamo || (is_custom && funct3 != 3'b100)) && (a_q[1:0] != 2'b00);
+  wire  is_ecall  = (instr == 32'h0000_0073);
+  wire  is_ebreak = (instr == 32'h0010_0073);
 
   // ==========================================================================
   // ALU (stateless leaf) — operands a_q, and b_q or an immediate
@@ -547,7 +582,7 @@ module mist_ep3_core
   // indivisible, so the hart asks the arbiter to hold the bus for the pair;
   // without it another hart can write the word in between and the
   // read-modify-write loses that update.
-  assign bus_lock   = (state == S_AMOLD) || in_amost;
+  assign bus_lock   = ((state == S_AMOLD) && !is_lr) || in_amost;
 
   assign amo_req    = (state == S_AMO);
   assign amo_op     = funct3;
@@ -572,6 +607,7 @@ module mist_ep3_core
     rvfi_valid_q <= 1'b0;   // RVFI valid also pulses one cycle in S_WB
     md_start     <= 1'b0;
     wb_we        <= 1'b0;
+    fault_valid  <= 1'b0;
 `ifdef RISCV_DEBUG
     dbg_gpr_we   <= 1'b0;   // abstract GPR write strobe pulses one cycle
 `endif
@@ -653,7 +689,7 @@ module mist_ep3_core
         S_EXEC: begin
           // a_q/b_q, immediates, ALU result are all valid this cycle.
           // default: this instruction writes rd unless it is a store/branch
-          rd_we_q <= !(is_store || is_branch || is_system);
+          rd_we_q <= !(is_store || is_branch || is_system || is_fence);
 
 `ifdef RISCV_DEBUG
           if (is_system && ebreak_instr) begin
@@ -666,7 +702,13 @@ module mist_ep3_core
             state      <= S_DBG_HALT;
           end else
 `endif
-          if (is_muldiv) begin
+          if (illegal || amo_mis || is_ecall || is_ebreak) begin
+            fault_valid <= 1'b1;
+            fault_cause <= illegal ? 4'd2 : is_ecall ? 4'd11 : is_ebreak ? 4'd3 : (is_lr || (is_custom && funct3 == 3'b011)) ? 4'd4 : 4'd6;
+            fault_pc    <= pc;
+            pc          <= pc4;
+            state       <= S_FETCH;
+          end else if (is_muldiv) begin
             md_start <= 1'b1;
             state    <= S_MULDIV;
           end else if (is_load) begin

@@ -13,8 +13,14 @@ module tb_mist_ep3_smp4;
   mist_ep3_soc #(.NH(4)) dut(
     .clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
-    .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval)
+    .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval),
+    .fault_valid(fv), .fault_cause(fc), .fault_pc(fp)
   );
+
+  // +FAULTS prints every fault that a hart reports
+  wire [3:0] fv; wire [3:0] fc [4]; wire [31:0] fp [4]; bit show = 1'b0;
+  initial show = $test$plusargs("FAULTS");
+  always @(posedge clk) if (!rst && show) for (int h = 0; h < 4; h++) if (fv[h]) $display("[FAULT] hart %0d cause %0d pc %08x", h, fc[h], fp[h]);
 
   string imem_file; integer i;
   initial begin
