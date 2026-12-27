@@ -1,0 +1,73 @@
+Verification results, MIST-EP3, all in simulation or formal proof
+RTL: commit 3015ef9. Simulator: Verilator 5.036.
+
+Random multi-hart programs (verif/smp)
+OK 2 harts, seeds 1000..1099: 5000005 instructions, 16072805 cycles, longest wait for the bus 2 cycles
+  AMO: 584263
+  MSC failed: 248165
+  MSC succeeded: 181390
+  MTAS, MSWAP, MADD: 285314
+  SC failed: 178018
+  SC succeeded: 258436
+  misaligned access in two steps: 76662
+  reservation lost to a write of another hart: 328220
+OK 3 harts, seeds 1000..1079: 6000005 instructions, 13082206 cycles, longest wait for the bus 4 cycles
+  AMO: 692129
+  MSC failed: 342654
+  MSC succeeded: 165037
+  MTAS, MSWAP, MADD: 343949
+  SC failed: 295747
+  SC succeeded: 219572
+  misaligned access in two steps: 94852
+  reservation lost to a write of another hart: 571474
+OK 4 harts, seeds 1000..1079: 8000010 instructions, 13334784 cycles, longest wait for the bus 6 cycles
+  AMO: 919625
+  MSC failed: 504355
+  MSC succeeded: 175261
+  MTAS, MSWAP, MADD: 461023
+  SC failed: 457804
+  SC succeeded: 227562
+  misaligned access in two steps: 126546
+  reservation lost to a write of another hart: 902852
+
+The same checker on the RTL before the fixes (9591fcd), 60 runs of 20,000 instructions per hart: 2 harts 60 of 60
+without error; 4 harts 0 of 60, the first error is in an AMO (44 runs) or an SC (16 runs).
+
+Atomicity, reservations and waiting time, k-induction (tests/formal/smp_atomic.sh, Boolector)
+hart: PROVED (k=2)
+soc2: PROVED (k=2)
+soc3: PROVED (k=2)
+soc4: PROVED (k=2)
+Cover:
+soc2 Reached cover statement in step 3 at mist_ep3_soc: V_rmw
+soc2 Reached cover statement in step 3 at mist_ep3_soc: V_msc
+soc2 Reached cover statement in step 5 at mist_ep3_soc: V_wait
+soc2 Status: PASSED
+soc3 Reached cover statement in step 3 at mist_ep3_soc: V_msc
+soc3 Reached cover statement in step 3 at mist_ep3_soc: V_rmw
+soc3 Reached cover statement in step 7 at mist_ep3_soc: V_wait
+soc3 Status: PASSED
+soc4 Reached cover statement in step 3 at mist_ep3_soc: V_msc
+soc4 Reached cover statement in step 3 at mist_ep3_soc: V_rmw
+soc4 Reached cover statement in step 9 at mist_ep3_soc: V_wait
+soc4 Status: PASSED
+Control: the lock logic from before the fixes (9591fcd), properties only:
+hart: PROVED (k=2)
+soc2: NOT PROVED (base FAILED, induction FAILED, k=2)
+soc3: NOT PROVED (base FAILED, induction FAILED, k=2)
+soc4: NOT PROVED (base FAILED, induction FAILED, k=2)
+
+Architecture tests, one hart, unprivileged groups (riscv-arch-test ff048d2, Sail RISC-V model 0.17.1, GCC 15.2.0-1)
+rv32i/I                      39/39
+rv32i/M                      8/8
+rv32i/Zaamo                  9/9
+rv32i/Zalrsc                 2/2
+rv32i/Zca                    26/26
+rv32i/Zifencei               1/1
+rv32i/Zmmul                  4/4
+TOTAL 89/89 passed
+The RTL before the fixes passed 87 of 89.
+
+Upstream riscv-tests, one hart (d11abcf; rv32ui, rv32um, rv32ua, rv32uc; GCC 14.2.0)
+62 / 62
+The RTL before the fixes passed 60 of 62.

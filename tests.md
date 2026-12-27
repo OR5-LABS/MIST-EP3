@@ -1,158 +1,100 @@
-# Verification & Test Report — MIST-EP3
+# Verification and test report: MIST-EP3
 
-**Core Identity:** MIST-EP3 — Multi-Hart (2-4) SMP Core with RV32A and Custom-0 Sync Instructions  
-**Target Architecture:** `RV32IMAC` + Custom-0 SMP sync (no CSR file / Zicsr; debug-only `dpc`/`dcsr`)  
-**Pipeline Microarchitecture:** Multi-Cycle FSM Hart (`FETCH` -> `EXEC` -> `LOAD/STORE/AMO/MULDIV` -> `WB`), single-issue, shared-bus round-robin arbitration, bus-snooped LR/SC reservations (no caches)  
-**Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
-**Verification References:** `riscv-tests`, `riscv-arch-test` v2.7.4 and an RVFI trace monitor  
-**Verification Harness:** Automated deterministic regression via `./run_tests.sh` (tracked in `tests/expected.txt`)  
-**Overall Verification Verdict:** **PASS** (all regression targets, upstream ISA tests, `riscv-arch-test`, with CoreMark and Dhrystone measured on the Arty A7-100T FPGA)  
+MIST-EP3 is a cluster of 2 to 4 RV32IMAC harts on one shared data memory. The harts have no CSRs and no
+trap handler. All results below belong to RTL commit `3015ef9`. Simulator: Verilator 5.036.
 
----
+## 1. Summary
 
-## 1. Testing Requirements & Verification Methodology
-
-| Verification Domain | Testing Requirement | Methodology / Tool | Pass / Fail Criteria | Verification Status |
-| :--- | :--- | :--- | :--- | :---: |
-| **Microarchitecture** | Exact instruction decode and execution of valid instructions (the hart has no CSRs or trap machinery; `SYSTEM` opcodes other than debug `EBREAK` are treated as NOPs). | Verilator / Icarus Verilog RTL simulation | Deterministic retirement across all states; zero structural deadlocks. | **PASS** |
-| **Instruction Latency** | Cycle latency must equal the specified budget (+/- 0.00 cyc variance under 0-wait memory). | Cycle-accurate RTL trace inspection | Latency figures are those listed in §5. | **PASS** |
-| **Architectural Compliance** | Compliance with the ratified RISC-V specifications. | Official upstream `riscv-tests` and `riscv-arch-test` v2.7.4 suites | Every executed test passes against the upstream reference signature (arch-test) or writes `1` to `tohost` (riscv-tests); skips and failures are listed in §3. | **PASS** |
-| **RVFI Trace Check** | Step-by-step verification of architectural register and PC updates upon retirement. | RISC-V Formal Interface (RVFI) trace monitor (simulation) | Continuous assertion over the RVFI retirement trace during simulation. No formal proof (riscv-formal / SymbiYosys) yet. | **PASS** |
-| **In-System Run-Control** | Halt, single-step, resume, and inspect registers/memory via standard debugger without bus freeze. | RISC-V Debug Module (0.13) DTM/DM testbench | Halt, resume, single-step, register/CSR and memory access checks pass in simulation. No OpenOCD/GDB session yet. | **PASS** |
-| **Negative Controls & Fault Injection** | Engineered faults and negative controls must be detected and trapped reliably without silent data corruption. | Directed fault injection testbenches | Each negative control is detected (corrupted test fails; the core has no trap machinery). | **PASS** |
-| **FPGA Resource Characterization** | Logic utilization within platform resource budget on Xilinx Artix-7 100T. | Vivado / synthesis characterization | Synthesis utilization (LUT, FF, DSP, BRAM) fits the target device. | **PASS** |
-
----
-
-## 2. Automated Regression Test Targets (`tests/expected.txt`)
-
-The core repository includes an automated regression harness (`./run_tests.sh`) that compiles all testbenches, runs full simulation passes, and validates exit codes and PASS/FAIL verdict lines against `tests/expected.txt`:
-
-| Test Target / Script | Testing Requirement | What It Tests | Observed Result / Values | Exit Code | Status |
-| :--- | :--- | :--- | :--- | :---: | :---: |
-| `build.sh` | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and debug entry. | 1 PASS line(s) | `0` | **PASS** |
-| `build_rvfi.sh` | **Formal Interface Monitor** | Step-by-step validation of architectural retirement state conforming to the RVFI specification. | 1 PASS line(s), 2 negative-control FAIL line(s) caught | `0` | **PASS** |
-| `build_smp4.sh` | **Multi-Core Coherence & Synchronization** | Multi-hart atomic memory operations, LR/SC synchronization, and cross-hart messaging. | 1 PASS line(s) | `0` | **PASS** |
-| `run_debug.sh` | **RISC-V Debug Module Run-Control** | In-system debug: halt, abstract GPR read/write, memory access, resume, plus negative error handling. | 1 PASS line(s) | `0` | **PASS** |
-| `run_lrsc_std.sh` | **Automated Hardware Regression Target** | Simulation verification target | 1 PASS line(s) | `0` | **PASS** |
-
----
-
-## 3. RISC-V ISA and Architecture Test Suites
-
-The core is verified against the upstream RISC-V compliance test suites adapted for bare-metal simulation. Every executed test is required to write `1` to the `tohost` register upon successful completion without pipeline exceptions:
-
-| Suite / Category | Tests Executed | Tests Passed | Tests Failed | Tests Skipped | Pass Rate (Executed) | Overall Verdict |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Upstream `riscv-tests` Compliance** | **59** | **59** | **0** | **1** | **100.0%** | **PASS** |
-
-### Architectural Justification of Excluded / Skipped Tests
-
-Tests skipped by the test harness represent documented microarchitectural design boundaries (e.g., Harvard read-only instruction memory, omitting unprivileged CSRs on microcontrollers, or hardware handling of misaligned accesses) rather than test failures:
-
-| Test Name | Reason for Exclusion / Architectural Profile Scope |
+| Method | Result |
 | :--- | :--- |
-| `rv32ui/fence_i` | self-modifying code (Zifencei): mist_ep3_soc's IMEM fetch port is read-only, so a store cannot change the instruction stream |
+| Formal proof of atomicity, reservations and waiting time | proved for 2, 3 and 4 harts |
+| Random multi-hart programs with a checker | 19,000,020 instructions, 0 errors |
+| RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference), unprivileged, one hart | **89 / 89** |
+| Upstream `riscv-tests` (`d11abcf`), one hart | 62 / 62 |
+| Repository regression (`run_tests.sh`) | 6 / 6 scripts |
 
----
+## 2. Repository regression
 
-### riscv-arch-test (v2.7.4)
+`run_tests.sh` compares the exit code and the number of PASS and FAIL lines of every script with
+`tests/expected.txt`. FAIL lines come from negative controls, which must fail.
 
-Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite), run on the RTL in simulation. Suites run: I, M, C, Zifencei.
+| Script | What it checks | PASS lines | FAIL lines |
+| :--- | :--- | :---: | :---: |
+| `build.sh` | 2 harts: smoke program | 1 | 0 |
+| `build_smp4.sh` | 4 harts: shared counter with `MLR` / `MSC` | 1 | 0 |
+| `run_lrsc_std.sh` | 4 harts: shared counter with `LR.W` / `SC.W` | 1 | 0 |
+| `run_rules.sh` | 4 harts: the rules in the table below, and the faults that each hart reports | 2 | 0 |
+| `run_debug.sh` | Halt, resume, register access | 1 | 0 |
+| `build_rvfi.sh` | Consistency of the retirement trace, with a negative control | 1 | 2 |
 
-| Suite | Executed | Passed | Failed | Skipped |
-| :--- | :---: | :---: | :---: | :---: |
-| C | 26 | 26 | 0 | 1 |
-| Zifencei | 0 | 0 | 0 | 1 |
-| I | 38 | 38 | 0 | 0 |
-| M | 8 | 8 | 0 | 0 |
-| **Total** | **72** | **72** | **0** | **2** |
+`programs/mist_ep3_rules.S`:
 
-**Skipped tests** (each skip is genuine and listed in the runner output):
+| Check | Rule |
+| :---: | :--- |
+| 0 | 4 harts add to two shared counters with `AMOADD`, `LR` / `SC` and `MADD`, back to back: no addition is lost |
+| 1 | Byte stores of one hart survive atomics of the others on the same word |
+| 2 | `FENCE` ignores its register fields; encodings that are not implemented have no effect |
+| 3 | Misaligned atomics have no effect |
+| 4 | Custom atomics outside the shared memory read zero |
+| 5 | A byte store to the mailbox changes one byte |
+| 6 | A write of another hart to the mailbox ends a reservation there |
 
-- `C/cebreak-01`: `c.ebreak` cannot trap; the core has no CSRs or trap machinery (it enters debug mode instead).
-- `Zifencei/Fencei`: the SoC fetches from a read-only instruction memory, so self-modifying code cannot be tested.
+## 3. Formal proof
 
-**Not run:** privilege (no CSRs or trap machinery).
+`tests/formal/smp_atomic.sh` proves with k-induction, in two parts:
 
-**Not covered by this suite version:** A (atomics), B/Zb\*/Zcb and the custom extensions have no tests in riscv-arch-test v2.7.4 and are not covered by this suite version.
+- **Hart:** every hart keeps the rules of the bus (`bus_rules.svh`), and `SC` writes only while its reservation holds, which
+  any write of another hart to the word ends. The register file, the multiplier and the program are arbitrary.
+- **SoC with 2, 3 and 4 harts** that do anything within these rules: at most one hart is served in a cycle; the write of an
+  atomic follows its read directly, so no other hart can write in between; every write to the shared memory or the mailbox is
+  announced to all other harts; `MSC` writes only while its reservation holds; a request waits at most 2 (N − 1) cycles.
 
-- Hart 0 only (`NH = 1`); the multi-hart configurations are not tested.
+The waiting time is exact: the proof tool also shows a case that reaches it.
 
----
+## 4. Random multi-hart programs
 
-## 4. Benchmark Characterization & Measured Performance Values
+Every hart runs its own random program: standard and custom atomics, both kinds of reservation, also mixed,
+byte, halfword and word accesses, misaligned accesses, multiplications, divisions and branches. All harts work on
+1 to 4 shared words. The checker (`verif/smp/`) repeats every bus access, in the order of the grants, on one
+golden memory and compares every instruction of every hart with a model. A run passes only if
 
-All performance numbers reported below represent **measured execution values** taken from runs on the Digilent Arty A7-100T FPGA. Workloads not implemented in the repository repertoire are explicitly marked as *Not in bare-metal test repertoire*:
+- every aligned access takes effect at one moment, in program order (sequential consistency, which is stronger than RVWMO);
+- every atomic reads and writes at one moment;
+- no `SC` succeeds after another hart has written the word, and none fails without a reason;
+- no request waits longer than 2 (N − 1) cycles for the bus; the longest waits seen were 2, 4 and 6 cycles.
 
-### 1. Measured Industry Benchmarks (FPGA, Digilent Arty A7-100T)
+| Harts | Instructions | AMOs | Custom atomics | `SC` succeeded / failed | `MSC` succeeded / failed | Reservations ended by other harts | Errors |
+| :---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| 2 | 5,000,005 | 584,263 | 285,314 | 258,436 / 178,018 | 181,390 / 248,165 | 328,220 | 0 |
+| 3 | 6,000,005 | 692,129 | 343,949 | 219,572 / 295,747 | 165,037 / 342,654 | 571,474 | 0 |
+| 4 | 8,000,010 | 919,625 | 461,023 | 227,562 / 457,804 | 175,261 / 504,355 | 902,852 | 0 |
 
-| Benchmark | Parameters | Clock | Measured Score |
-| :--- | :---: | :---: | :---: |
-| **CoreMark 1.0** | 10 iterations | 50 MHz | **0.7405 CoreMark/MHz** |
-| **Dhrystone 2.1** | 1,000 runs | 50 MHz | **0.259 DMIPS/MHz** |
+Seven bugs planted in copies of the RTL, among them a missing bus lock and missing announcements of writes, were all found.
 
-### 2. Workload Scope & Repertoire Disclosures
+## 5. RISC-V architecture tests
 
-| Workload Domain | Candidate Benchmark | Status in Repository Repertoire | Architectural Context |
-| :--- | :--- | :---: | :--- |
-| **Memory Streaming** | STREAM (Copy, Scale, Add, Triad) | *Not in Bare-Metal Repertoire* | No standalone bare-metal memory streaming harness in repository; bus bandwidth governed by synchronous memory bus interface. |
-| **Edge Machine Learning** | MLPerf Tiny (Keyword Spotting) | *Not in Bare-Metal Repertoire* | No bare-metal neural network inference runtime packaged in repository; INT8 matrix operations execute via standard integer arithmetic / dot-product coprocessor where present. |
-| **Digital Signal Processing** | DSP (FIR Filter, IIR Biquad, Radix-2 FFT) | *Not in Bare-Metal Repertoire* | No standalone DSP testbench packaged in repo; MAC operations verified via ALU/hardware multiplier testbenches. |
-| **Cryptographic Security** | Symmetric / Hash Acceleration (AES, SHA-256) | *Not in Bare-Metal Repertoire* | Cryptographic algorithms execute as software routines using standard integer instruction set. |
+One hart, with a bus that is granted after a random number of cycles. Every test compares its results with values
+computed by the Sail RISC-V model. The privileged tests need CSRs and traps, which the harts do not have.
 
----
+| Group | Passed |
+| :--- | :---: |
+| I | 39 / 39 |
+| M, Zmmul | 12 / 12 |
+| Zaamo, Zalrsc | 11 / 11 |
+| Zca | 26 / 26 |
+| Zifencei | 1 / 1 |
+| **Total** | **89 / 89** |
 
-## 5. Per-Instruction Latencies & Pipeline Hazard Budgets
+`rv32ui`, `rv32um`, `rv32ua` and `rv32uc` of the upstream `riscv-tests`: 62 of 62 pass. Their usual environment needs CSRs, so a
+small one was used that starts the test directly and reports the result with a store.
 
-| Instruction / Hazard Category | Architectural Latency Budget | Observed Execution Latency | Bypass / Resolution Mechanism | Status |
-| :--- | :--- | :--- | :--- | :---: |
-| **Integer ALU & Shifts** | `1.00 cyc` (single-issue) | `1.00 cyc` | Single-cycle ALU leaf evaluated in the `EXEC` state of the multi-cycle FSM | **PASS** |
-| **RAW Dependent ALU Chain** | `1.00 cyc (Bypassed)` | `1.00 cyc` | No forwarding network; the multi-cycle FSM commits to the register file in `WB` before the next `FETCH` | **PASS** |
-| **Upper Immediate (LUI, AUIPC)** | `1.00 cyc` | `1.00 cyc` | Computed in `EXEC` state, written back in `WB` | **PASS** |
-| **Conditional Branch (Fall-Through)** | `1.00 cyc` | `1.00 cyc` | Sequential PC advance (+2 compressed / +4) in `WB`; no prediction | **PASS** |
-| **Conditional Branch (Taken)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | PC redirected to the branch target at commit; no pipeline to squash | **PASS** |
-| **Unconditional Jump (JAL, JALR)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Target computed in `EXEC`; link value written in `WB` | **PASS** |
-| **Load Throughput (0-wait SRAM)** | `1.00 cyc` | `1.00 cyc` | `LOAD` state on the shared bus (arbitrated; misaligned accesses take two bus beats) | **PASS** |
-| **Load-Use Data Hazard** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | No hazard: instructions execute one at a time, so a load result is committed before the next instruction | **PASS** |
-| **Store Throughput** | `1.00 cyc` | `1.00 cyc` | `STORE` state on the shared bus (no store buffer; misaligned accesses take two beats) | **PASS** |
-| **Hardware Multiplier** | `1.00 - 3.00 cyc (DSP backed)` | `1.00 - 3.00 cyc` | Single-cycle latched 64-bit product from the shared `muldiv` leaf (inferred multiplier), handshaked via `MULDIV` state | **PASS** |
-| **Hardware Divider / Remainder** | `32 - 64 cyc` | `32 - 64 cyc` | Iterative shift-subtract divider over magnitudes (32 steps) in the shared `muldiv` leaf | **PASS** |
+In both suites the test bench lets stores change the instruction memory. The SoC in this repository does not.
 
-### Microarchitectural Disclosures & Pipeline Hazards
-
-- **Pipeline Forwarding & Hazards:** There is no pipeline and no forwarding or hazard logic; one instruction is in flight per hart. Atomic reservation set invalidation on snooped external store; SC failure returns non-zero in rd.
-- **No CSRs / Traps:** The hart has no CSR file, traps, interrupts or privilege modes beyond machine; only debug `dpc`/`dcsr` exist. Compressed (RVC) instructions are decoded by an expander.
-
----
-
-## 6. Physical FPGA Implementation & Resource Characterization (Digilent Arty A7-100T)
-
-Synthesized and characterized with **AMD Vivado** targeting the **Digilent Arty A7-100T** FPGA (`xc7a100tcsg324-1`):
-
-| Resource Metric | Hardware Allocation | Utilization Details | Fits Target |
-| :--- | :---: | :--- | :---: |
-| **Slice LUTs** | **2,372** | 2,324 Logic, 48 Memory LUTs / LUTRAM | **PASS** |
-| **Flip-Flops (Registers)** | **1,008** | Dedicated sequential registers | **PASS** |
-| **DSP Slices (DSP48E1)** | **12** | Dedicated DSP hardware multiply/accumulate blocks | **PASS** |
-| **Block RAM (BRAM)** | **0** | Embedded Block RAM allocation | **PASS** |
-| **Total LUT Utilization** | **3.7%** | Percentage of available Artix-7 100T resources | **PASS** |
-
----
-
-## 7. Negative Controls
-
-Negative controls confirm that the test harnesses detect bugs and faults rather than passing trivially:
-
-- **Negative Control Verification:** LR/SC reservation breaking negative control verified in `run_lrsc_std.sh`.
-
----
-
-## 8. Reproducibility
-
-All verification data recorded in this document is deterministically reproducible from git commit HEAD using the automated test harness:
+## 6. Reproducing the results
 
 ```bash
-./run_tests.sh
+./run_tests.sh                          # section 2, needs Verilator and a RISC-V GCC
+tests/formal/smp_atomic.sh <work dir>   # section 3, needs yosys with slang and Boolector
 ```
-Every figure above is produced by the regression scripts in this repository; failing or skipped tests are reported as such.
+
+Random programs and architecture tests: [verif/README.md](verif/README.md).

@@ -2,11 +2,11 @@
 
 # MIST-EP3
 
-**Multi-core (SMP) RV32IM hart**. Part of the OR5 Labs OR5 core family.
+**Multi-core (SMP) cluster of RV32IMAC harts**. Part of the OR5 Labs OR5 core family.
 
 [![CI](https://github.com/OR5-LABS/mist_ep3/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/mist_ep3/actions/workflows/ci.yml)
 
-> **Status: research prototype.** It builds and passes its own self-checking simulations (see [Test status](#test-status)). It has not been through architectural compliance testing, formal verification or silicon, and is not yet production-ready.
+> **Status: research prototype.** What has been tested is in [tests.md](../tests.md).
 
 ## Purpose
 
@@ -14,42 +14,22 @@ The family's multi-core building block: a hart designed to share one memory syst
 
 | | |
 |---|---|
-| ISA | RV32IM + Zicsr + atomics on the shared bus |
+| ISA | RV32IMAC_Zifencei, no CSRs, and custom synchronisation instructions |
 | Specialty | Tiled multi-core with a shared memory system. |
 | License | MIT |
 
 ## Microarchitecture
 
-- Compact multi-cycle hart: `FETCH → EXEC → {LOAD | STORE | AMO | bypass} → WB`.
+- Compact multi-cycle hart: `FETCH → DECODE → EXEC → {LOAD | STORE | AMO | MULDIV | bypass} → WB`.
 - Drives the shared bus only in LOAD/STORE/AMO states, so an arbiter can grant one hart per cycle.
-- Includes a 4-hart SMP configuration (`build_smp4.sh`) with custom SMP-sync instructions.
-
-## Build and test
-
-Requirements: Icarus Verilog 12, Python 3 (with `numpy` for the FPU vectors), and a RISC-V GCC. Scripts look for `riscv-none-elf-gcc` on `PATH`, or in the directory given by `RISCV_TC`. On Ubuntu, `gcc-riscv64-unknown-elf` works once aliased to the `riscv-none-elf-` prefix (see `.github/workflows/ci.yml`).
-
-```bash
-./run_tests.sh             # run every test and compare with tests/expected.txt
-./run_tests.sh --baseline  # re-record the baseline after an intended change
-```
-
-`run_tests.sh` compares each script's exit code and PASS/FAIL verdict counts with the recorded baseline, because most testbenches end with `$finish` and exit 0 even on failure. Some tests include deliberate negative controls, so a baseline can contain expected FAIL lines.
-
-## Test status
-
-Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) on 19 September 2026.
-
-| Script | Exit | PASS lines | FAIL lines | Result |
-|---|---|---|---|---|
-| `build.sh` | 0 | 1 | 0 | Pass (baseline) |
-| `build_rvfi.sh` | 0 | 1 | 0 | Pass (baseline) |
-| `build_smp4.sh` | 0 | 1 | 0 | Pass (baseline) |
-| `run_debug.sh` | 0 | 1 | 0 | Pass (baseline) |
+- A standard atomic is a read and a write on the bus. The arbiter gives the lock to the hart that it grants the read, and serves
+  nobody else before the write. Custom atomics need one bus cycle.
+- Every hart keeps its own `LR.W` reservation and watches the writes of the others; the reservations of `MLR` are in the SoC.
 
 ## Known limitations
 
 - No caches or coherence protocol; harts share one bus.
-- riscv-arch-test v2.7.4 results are in `tests.md` (run `./build.sh arch`). No riscv-formal proofs, coverage data or ASIC results are published yet.
+- Each hart has its own instruction port, but stores do not change the instruction memory.
 
 ## Vendored dependencies
 
