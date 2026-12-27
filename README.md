@@ -13,7 +13,7 @@
 
 </div>
 
-A scalable **RV32IMAC** multi-core SMP (Symmetric Multi-Processing) node written in SystemVerilog. Built around a modular multi-cycle tiled hart, it provides 2 to 4 harts with a round-robin shared-bus arbiter, hardware read-modify-write atomics, an inter-hart reservation unit for `LR.W`/`SC.W` with store-invalidation bus snooping, and inter-core mailbox signaling.
+An **RV32IMAC** multi-core SMP (Symmetric Multi-Processing) node with 2 to 4 harts.
 
 ![diagram](diagram.svg)
 
@@ -38,18 +38,16 @@ A scalable **RV32IMAC** multi-core SMP (Symmetric Multi-Processing) node written
 
 ## Features
 
-- **Contention-Minimized Multi-Cycle Tile:** Each hart requests the shared bus only during load, store, or atomic cycles; internal computation overlaps freely without contention
-- **Hardware Indivisible Atomics:** Full RISC-V `A` extension executed as an indivisible two-beat read-modify-write via bus locking
-- **Reservation Snooping:** A hardware reservation unit tracks per-hart `{valid, addr}`. Any store or atomic commit from another hart clears matching reservations, guaranteeing forward progress in lock-free CAS and spinlock loops
-- **Custom-0 SMP Sync Primitives:** Direct synchronization opcodes (`MTAS`, `MSWAP`, `MADD`, `MLR`, `MSC`) and hart identification (`MHART`)
-- **Hardware-Resolved Misalignment:** Memory requests spanning word boundaries are sequenced into two bus beats without faulting
-- **Clean Synthesizable RTL:** Pure SystemVerilog with no proprietary IP, verified across Icarus Verilog, Verilator, and Vivado
+- **Low bus contention:** a hart requests the shared bus only for loads, stores and atomics
+- **Indivisible atomics:** a two-beat read-modify-write with the bus locked
+- **Misaligned loads and stores** complete in hardware as two memory accesses, without a trap
+- **Plain SystemVerilog** without proprietary IP
 
 ---
 
 ## Resource Utilization
 
-Synthesized and implemented using **AMD Vivado** targeting the **Arty A7-100T** (`xc7a100tcsg324-1`) evaluation board.
+Synthesized and implemented using **AMD Vivado** for the `xc7a100tcsg324-1`.
 
 | Configuration | LUTs | BRAM | DSP |
 | :--- | :---: | :---: | :---: |
@@ -61,7 +59,7 @@ Synthesized and implemented using **AMD Vivado** targeting the **Arty A7-100T** 
 
 Measured on FPGA **Arty A7-100T**.
 
-| Benchmark | FPGA (Arty A7-100T @ 50 MHz) |
+| Benchmark | At 50 MHz |
 | :--- | :--- |
 | **CoreMark 1.0** (10 iter) | **0.7405 CoreMark/MHz** |
 | **Dhrystone 2.1** (1,000 runs) | **0.259 DMIPS/MHz** |
@@ -78,26 +76,13 @@ Detailed results: **[tests.md](tests.md)**
 | **Icarus Verilog** | 12.0 or later | Core simulation (`iverilog` / `vvp`) |
 | **Python** | 3.10 or later | Test-program builders and co-simulation |
 | **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling firmware and test programs |
-| **Vivado** | 2023.2 *(optional)* | FPGA synthesis and implementation for Digilent Arty A7-100T (xc7a100tcsg324-1) |
+| **Vivado** | 2023.2 *(optional)* | FPGA builds |
 
 Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
 
 ---
 
 ## Build & Test
-
-A single top-level **Makefile** covers the most common workflows. For fine-grained control every action is also available directly through `build.sh`.
-
-### Makefile targets
-
-```bash
-make              # compile RTL + run 2-hart SMP smoke test
-make test         # full regression check against tests/expected.txt
-make clean        # remove simulation and build artifacts
-make help         # list all targets
-```
-
-### All `build.sh` actions
 
 ```bash
 ./build.sh            # 2-hart SMP smoke test
@@ -108,7 +93,7 @@ make help         # list all targets
 ./run_tests.sh        # full regression battery checked against tests/expected.txt
 ```
 
-For in depth results and per-test details: **[tests.md](tests.md)**.
+`make` runs the smoke test; `make help` lists the shortcuts for the other scripts.
 
 ---
 
@@ -144,11 +129,6 @@ All custom SMP instructions use the RISC-V custom-0 major opcode (`0x0B`).
 
 ```
 MIST-EP3/
-├── Makefile                    top-level build & test entry point
-├── build.sh                    2-hart SMP simulation driver
-├── build_smp4.sh               4-hart custom MLR/MSC stress runner
-├── run_lrsc_std.sh             4-hart standard lr.w/sc.w stress runner
-├── tests.md                    comprehensive verification & test report
 ├── rtl/
 │   ├── mist_ep3_core.sv        RV32IMAC multi-cycle tiled hart
 │   └── mist_ep3_soc.sv         SMP SoC with multi-hart arbiter & atomics
