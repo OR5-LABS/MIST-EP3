@@ -22,6 +22,8 @@
       if (bus_own) assume (!snoop_we);
       // supporting facts
       assert (state <= S_AMO4);
+      assert (state != S_MEM && state != S_MEMB && state != S_ACC && state != S_FIX);      // only with PMP or ECC
+      assert (!if_fault && (!dbg_mode || state == S_HALTED));
       if (state == S_EXEC || state == S_AMO1 || state == S_AMO3 || state == S_AMO4 || state == S_MD || state == S_TRAP1 || state == S_TRAP2 || state == S_TRAP3) assert (!fv_out);
       if (state == S_AMO1 || state == S_AMO2 || state == S_AMO3 || state == S_AMO4) assert (d_is_amo);
       if (state == S_LOAD) assert (d_mem_re || is_lr);
