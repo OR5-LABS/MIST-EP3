@@ -1,0 +1,125 @@
+Verification results, MIST-EP3, all in simulation
+RTL: commit 75c017f. Simulator: Verilator 5.036. GCC 14.2.0.
+
+Certification tests (riscv-arch-test ff048d2, Sail RISC-V model 0.17.1), hart 0 beside a hart that uses the memory without a pause
+priv/Exceptions              7/7
+priv/Interrupts              12/12
+priv/Sm                      29/29
+rv32i/I                      39/39
+rv32i/M                      8/8
+rv32i/Zaamo                  9/9
+rv32i/Zalrsc                 2/2
+rv32i/Zca                    26/26
+rv32i/Zicntr                 2/2
+rv32i/Zicsr                  6/6
+rv32i/Zifencei               1/1
+rv32i/Zmmul                  4/4
+TOTAL 145/145 passed
+
+riscv-tests d11abcf (rv32ui, um, ua, uc, mi)
+FAIL rv32mi-breakpoint
+FAIL rv32mi-pmpaddr
+result: 76 / 78
+
+2 harts, seeds 5000..5999, 20,000 instructions for each hart
+40000017 instructions, 0 errors, longest wait for the memory 7 cycles
+  AMO, custom: 2186822
+  AMO, standard: 4358343
+  SC failed, custom: 1222102
+  SC failed, standard: 1357992
+  SC succeeded, custom: 2072006
+  SC succeeded, standard: 1917694
+  misaligned load in two steps: 216840
+  misaligned store in two steps: 471435
+  reservation lost to a write of another hart: 2081467
+
+3 harts, seeds 5000..5999, 20,000 instructions for each hart
+60000035 instructions, 0 errors, longest wait for the memory 14 cycles
+  AMO, custom: 3287254
+  AMO, standard: 6543733
+  SC failed, custom: 2711376
+  SC failed, standard: 2876857
+  SC succeeded, custom: 2224806
+  SC succeeded, standard: 2043364
+  misaligned load in two steps: 325450
+  misaligned store in two steps: 699819
+  reservation lost to a write of another hart: 5069431
+
+4 harts, seeds 5000..5999, 20,000 instructions for each hart
+80000052 instructions, 0 errors, longest wait for the memory 21 cycles
+  AMO, custom: 4383691
+  AMO, standard: 8736791
+  SC failed, custom: 4412693
+  SC failed, standard: 4554180
+  SC succeeded, custom: 2159486
+  SC succeeded, standard: 2008338
+  misaligned load in two steps: 430146
+  misaligned store in two steps: 929390
+  reservation lost to a write of another hart: 8473439
+
+Comparison with Spike 7d673bd, seeds 1000..1499, hart 0 alone
+4000000 instructions equal, 123788 traps, 268364 interrupts, 15492278 cycles
+  MADD: 12693
+  MADD, trap: 2481
+  MHART: 14513
+  MLR: 12738
+  MLR, trap: 1803
+  MSC: 22430
+  MSC, trap: 3524
+  MSWAP: 13182
+  MSWAP, trap: 2321
+  MTAS: 12652
+  MTAS, trap: 2026
+  accepted: SC fails after another store, atomic, trap or xRET of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop): 4331
+  accepted: marchid is chosen by the implementation: 459
+  accepted: mcycle counts clock cycles: 1617
+  accepted: mip shows the interrupt lines: 166
+  accepted: misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both): 21144
+  accepted: mtvec.MODE is WARL: this core has direct mode only: 250
+  cause 11: 4272
+  cause 2: 90183
+  cause 3: 8185
+  cause 5: 3736
+  cause 7: 17412
+  clock cycles in which the hart waited for the other one: 0
+  custom opcode, illegal: 12401
+  interrupt 11: 111323
+  interrupt 3: 88369
+  interrupt 7: 68672
+  interrupt directly after the CSR write or xRET that enables or could enable it: 227843
+
+Comparison with Spike 7d673bd, seeds 1000..1499, hart 0 beside a hart that uses the memory without a pause
+4000000 instructions equal, 122890 traps, 276426 interrupts, 16022409 cycles
+  MADD: 12585
+  MADD, trap: 2460
+  MHART: 14396
+  MLR: 12658
+  MLR, trap: 1780
+  MSC: 22292
+  MSC, trap: 3483
+  MSWAP: 13064
+  MSWAP, trap: 2310
+  MTAS: 12555
+  MTAS, trap: 2021
+  accepted: SC fails after another store, atomic, trap or xRET of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop): 4362
+  accepted: marchid is chosen by the implementation: 456
+  accepted: mcycle counts clock cycles: 1601
+  accepted: mip shows the interrupt lines: 161
+  accepted: misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both): 20968
+  accepted: mtvec.MODE is WARL: this core has direct mode only: 250
+  cause 11: 4235
+  cause 2: 89547
+  cause 3: 8138
+  cause 5: 3699
+  cause 7: 17271
+  clock cycles in which the hart waited for the other one: 364522
+  custom opcode, illegal: 12283
+  interrupt 11: 114253
+  interrupt 3: 91403
+  interrupt 7: 70770
+  interrupt directly after the CSR write or xRET that enables or could enable it: 233876
+
+Formal proof (tests/formal/smp_atomic.sh): bus2, bus3, bus4, hart: PROVED (k=2)
+Changes in copies of the RTL: section 4 of tests.md
+Regression: the four scripts give the results in tests/expected.txt, with Verilator 5.036 and GCC 14.2.0, and with Verilator 5.020 and
+GCC 13.2

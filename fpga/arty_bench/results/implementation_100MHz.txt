@@ -1,0 +1,13 @@
+MIST-EP3 with 4 harts on the Digilent Arty A7-100T (xc7a100tcsg324-1), Vivado 2023.2, RTL commit 75c017f
+Clock 100 MHz: WNS +0.072 ns, WHS +0.092 ns after routing. Whole design with memories, UART and clock generator:
+LUT 8647, FF 3676, block RAM tiles 56, DSP 16
+
+|          Instance          |            Module            | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
+| arty_top                   |                        (top) |       8647 |       8471 |     176 |    0 | 3676 |     56 |      0 |         16 |
+|   u_soc                    |                     arty_soc |       8646 |       8470 |     176 |    0 | 3672 |     56 |      0 |         16 |
+|     u_core                 |                mist_ep3_core |       8591 |       8415 |     176 |    0 | 3535 |      0 |      0 |         16 |
+|       g_hart[0].u_hart     |                 mist_es_core |       2048 |       2004 |      44 |    0 |  813 |      0 |      0 |          4 |
+|       g_hart[1].u_hart     | mist_es_core__parameterized0 |       2081 |       2037 |      44 |    0 |  814 |      0 |      0 |          4 |
+|       g_hart[2].u_hart     | mist_es_core__parameterized1 |       2105 |       2061 |      44 |    0 |  814 |      0 |      0 |          4 |
+|       g_hart[3].u_hart     | mist_es_core__parameterized2 |       2090 |       2046 |      44 |    0 |  814 |      0 |      0 |          4 |
+|       u_bus                |                 mist_ep3_bus |        255 |        255 |       0 |    0 |  280 |      0 |      0 |          0 |

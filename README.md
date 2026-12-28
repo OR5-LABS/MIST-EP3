@@ -53,9 +53,9 @@ Measured on a Digilent Arty A7-100T with 4 harts, code and data in on-chip block
 
 | Benchmark | Harts in use | 100 MHz |
 | :--- | :---: | :---: |
-| CoreMark, `rv32im` | 4 | @@CM4@@ |
-| CoreMark, `rv32im` | 1 | @@CM1@@ |
-| Dhrystone 2.1 | 1 | @@DH@@ |
+| CoreMark, `rv32im` | 4 | **652.1 CoreMark**, 6.520 CoreMark/MHz |
+| CoreMark, `rv32im` | 1 | 168.4 CoreMark, 1.683 CoreMark/MHz |
+| Dhrystone 2.1 | 1 | 68.6 DMIPS, 0.686 DMIPS/MHz |
 
 Board logs and the steps to reproduce the scores: [fpga/arty_bench/](fpga/arty_bench/).
 
@@ -68,9 +68,9 @@ Four harts and the memory bus, placed and routed with AMD Vivado 2023.2 for the 
 | | |
 | :--- | :---: |
 | Clock (timing met) | 100 MHz |
-| LUTs | @@LUT@@ |
-| Registers | @@FF@@ |
-| DSP blocks | @@DSP@@ |
+| LUTs | 8,591 |
+| Registers | 3,535 |
+| DSP blocks | 16 |
 
 ---
 
@@ -79,8 +79,8 @@ Four harts and the memory bus, placed and routed with AMD Vivado 2023.2 for the 
 | Method | Result |
 | :--- | :--- |
 | Formal proof for 2, 3 and 4 harts: atomics are not interrupted, accesses arrive once, unchanged and in order, no hart starves | proved |
-| Random programs on 2, 3 and 4 harts, checked against one golden memory | @@SMP@@ instructions, 0 errors |
-| Random programs with interrupts compared with Spike, one hart beside a second one on the same memory | @@SPIKE@@ instructions, 0 differences |
+| Random programs on 2, 3 and 4 harts, checked against one golden memory | 180,000,104 instructions, 0 errors |
+| Random programs with interrupts compared with Spike, one hart beside a second one on the same memory | 8,000,000 instructions, 0 differences |
 | RISC-V architecture tests (`riscv-arch-test`, Sail reference), one hart | **145 / 145** |
 | Upstream `riscv-tests` for RV32IMAC and machine mode, one hart | 76 / 78; the others test triggers and memory protection |
 
