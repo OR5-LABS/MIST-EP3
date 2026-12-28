@@ -6,12 +6,12 @@ module dut #(parameter bit SECURE = 0, STALL = 0) (
   output logic rtrap, rirq, output logic [2:0] rmip, rimip, rhigh,   // it trapped; an interrupt was taken before it; lines: seen by it, at the interrupt, high all the time
   output logic wv, output logic [31:0] wa, wd, output logic [3:0] wb,
   output logic [1:0] c_prv, output logic [31:0] c_mstatus, c_mie, c_mtvec, c_mscratch, c_mepc, c_mcause, c_mtval,
-  output logic [2:0] c_mseccfg, output logic [63:0] c_pmpcfg, output logic [31:0] c_pmpaddr [0:7]);
+  output logic [2:0] c_mseccfg, output logic [63:0] c_pmpcfg, output logic [31:0] c_pmpaddr [0:7], output logic [31:0] c_waits);      // cycles in which hart 0 waited for the other hart
   wire [31:0] ia, da, dw; wire ien, dre, dwe; wire [3:0] dbe; wire cv, cwe; wire [31:0] cpc, cin, cval; wire [4:0] crd;
   // mem is written with the delay of the reports (below), memc is the memory of the core
   logic [31:0] mem [0:65535] /*verilator public_flat_rw*/, memc [0:65535] /*verilator public_flat_rw*/;
   logic [31:0] ir, dr;
-  always_ff @(posedge clk) begin ir <= ien ? memc[ia[17:2]] : 32'hDEAD_BEEF; dr <= dre ? memc[da[17:2]] : 32'hDEAD_BEEF; end
+  always_ff @(posedge clk) begin if (ien) ir <= memc[ia[17:2]]; dr <= dre ? memc[da[17:2]] : 32'hDEAD_BEEF; end
   wire trap = c.u.g_hart[0].u_hart.trap, ev = !rst && cv;
   // A store reaches the memory after its instruction has finished, up to a few cycles later. So the report of the instruction
   // leaves the bench D cycles after the one of the write.
@@ -27,6 +27,7 @@ module dut #(parameter bit SECURE = 0, STALL = 0) (
     for (int i = 1; i < D; i++) q[i] <= rst ? '0 : q[i-1];
     {rv, rpc, rin, rwe, rrd, rval, rtrap, rirq, rmip, rimip, rhigh, c_prv, c_mstatus, c_mie, c_mtvec, c_mscratch, c_mepc, c_mcause, c_mtval} <= rst ? '0 : q[D-1];
   end
+  always_ff @(posedge clk) c_waits <= rst ? 32'd0 : c_waits + 32'(c.u.u_bus.v[0] && !c.u.u_bus.m_gnt[0]);
   assign c_mseccfg = 3'd0; assign c_pmpcfg = 64'd0; for (genvar i = 0; i < 8; i++) assign c_pmpaddr[i] = 32'd0;
   logic pend; logic [2:0] pmip, high;
   always_ff @(posedge clk) begin

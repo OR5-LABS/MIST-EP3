@@ -91,6 +91,7 @@ int main(int ac, char **av) {
       if ((!st.empty() && !sc) || !ret || xret) sc_may_fail = true;
       if (ds.size() > CORE_AHEAD) return fail("the core stored something that Spike does not store");
     }
+    seen["clock cycles in which the hart waited for the other one"] += t.c_waits;
     // memory at the end; the next instruction may have stored already
     for (u32 a = 0; a < MEMB; a += 4) if (mem[a / 4] != r.word(a)) { bool p = false; for (auto &x : ds) p |= x.a == a; if (t.wv && (t.wa & (MEMB - 1) & ~3u) == a) p = true; if (!p) { printf("DIFFERENCE seed %d: memory %05x core %08x Spike %08x\n", s, a, (u32)mem[a / 4], r.word(a)); return 1; } }
   }

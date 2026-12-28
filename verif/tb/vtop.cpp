@@ -63,8 +63,8 @@ int main(int argc, char **argv) {
   VerilatedContext ctx; Vvtop t{&ctx}; uint64_t n = 0, ins = 0;
   t.rst = 1; t.clk = 0; t.eval();
   for (; n < max && !done; n++) {
-    // synchronous memory: address before the edge, data after it, valid for one cycle only
-    uint32_t ir = t.imem_en ? rd32(t.imem_addr) : 0xDEADBEEFu, dr = t.dmem_re ? load(t.dmem_addr) : 0xDEADBEEFu;
+    // synchronous memory: address before the edge, data after it. An instruction stays until the next fetch, load data for one cycle only
+    static uint32_t ir; if (t.imem_en) ir = rd32(t.imem_addr); uint32_t dr = t.dmem_re ? load(t.dmem_addr) : 0xDEADBEEFu;
     bool we = t.dmem_we && !t.rst; uint32_t da = t.dmem_addr, wd = t.dmem_wdata, be = t.dmem_be;
     if (t.rvfi_valid && !t.rst) { ins++; if (tf) { fprintf(tf, "%08x %08x %d %d %d %d %08x", t.rvfi_pc_rdata, t.rvfi_insn, t.rvfi_mode, t.rvfi_trap, t.rvfi_intr, t.rvfi_rd_addr, t.rvfi_rd_wdata); if (t.rvfi_mem_wmask) fprintf(tf, " %08x %x %08x", t.rvfi_mem_addr, t.rvfi_mem_wmask, t.rvfi_mem_wdata); fputc('\n', tf); } }
     t.clk = 1; t.eval();

@@ -3,8 +3,9 @@
 // data memory port, with atomics that no other hart can interrupt.
 //
 // Memories are synchronous: a cycle with imem_en[h] or dmem_re = 1 presents an address, the
-// data is used in the next cycle; dmem_we writes at the end of its cycle. The data memory
-// takes one access in every cycle. Hart h reads h from mhartid, or with MHART.
+// data is used in the next cycle; dmem_we writes at the end of its cycle. The instruction memory
+// must hold its output until the next imem_en[h], as block RAM does. The data memory takes one
+// access in every cycle. Hart h reads h from mhartid, or with MHART.
 // ============================================================================
 module mist_ep3_core #(
   parameter int          NH       = 4,             // number of harts, 2 to 4
