@@ -1,33 +1,40 @@
 #!/usr/bin/env bash
-# run_debug.sh — build & run the MIST-EP3 Debug-Module testbench (tb_mist_ep3_debug.sv)
-# under Verilator, with -DRISCV_DEBUG so the parallel-DMI debug logic in
-# mist_ep3_core.sv is enabled.  Instantiates mist_ep3_core directly (no SoC) and drives
-# haltreq / abstract GPR read+write / resumereq.  Prints DEBUG: PASS or FAIL.
-# Exits non-zero if the build fails or the testbench does not report PASS.
-set -uo pipefail
+# run_debug.sh — build & run the RISC-V Debug-Module testbench for MIST-EP3.
+#   ./run_debug.sh          # main self-check (expect  DEBUG: PASS)
+#   ./run_debug.sh neg      # negative control  (expect DEBUG: FAIL)
+#
+# The testbench ends with $finish and so exits 0 either way; this script reads
+# the run's output and exits non-zero unless the expected verdict is present.
+# In `neg` mode the expected verdict is DEBUG: FAIL — the deliberate negative
+# control passes only when the check it breaks is actually caught.
+set -euo pipefail
 cd "$(dirname "$0")"
-G=shared/three_sipp_esr/rtl
-VERILATOR="${VERILATOR:-verilator}"
-mkdir -p sim build/test-logs
+VERILATOR="${VERILATOR:-verilator}"; source rtl/files.sh
+mkdir -p sim
 
-echo "Building MIST-EP3 Debug-Module tb (-DRISCV_DEBUG)..."
-if [ ! -x sim/Vtb_mist_ep3_debug ] || [ "$G/three_sipp_esr_pkg.sv" -nt sim/Vtb_mist_ep3_debug ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3_debug ] || [ tb/tb_mist_ep3_debug.sv -nt sim/Vtb_mist_ep3_debug ]; then
-  if ! "$VERILATOR" --binary --timing -Wno-fatal -DRISCV_DEBUG -I"$G" -Irtl \
-        "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
-        "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
-        rtl/mist_ep3_core.sv tb/tb_mist_ep3_debug.sv -o ../sim/Vtb_mist_ep3_debug > build/test-logs/mist_ep3_debug.verilator.log 2>&1; then
-    cat build/test-logs/mist_ep3_debug.verilator.log || true
-    echo "ERROR: verilator could not build sim/Vtb_mist_ep3_debug"; exit 1
-  fi
+$VERILATOR --binary --timing -j 2 -fno-life -Wno-fatal -Wno-lint -I$K --top-module tb_mist_ep3_debug --Mdir sim/debug_obj -o ../tb_mist_ep3_debug \
+  $F verif/tb/one_hart.sv tb/tb_mist_ep3_debug.sv > sim/debug_build.log 2>&1 || { tail -20 sim/debug_build.log; exit 1; }
+
+if [[ "${1:-}" == "neg" ]]; then
+  echo "== NEGATIVE CONTROL (expect DEBUG: FAIL) =="
+  want='^DEBUG: FAIL'; bad='^DEBUG: PASS'; label="debug negative control"
+  args=(./sim/tb_mist_ep3_debug +NEG=1)
+else
+  echo "== Debug-Module self-check (expect DEBUG: PASS) =="
+  want='^DEBUG: PASS'; bad='^DEBUG: FAIL'; label="debug self-check"
+  args=(./sim/tb_mist_ep3_debug)
 fi
 
-echo "Running MIST-EP3 Debug-Module tb..."
-out=$(./sim/Vtb_mist_ep3_debug 2>&1); rc=$?
-echo "$out"
-[ "$rc" -eq 0 ] || { echo "ERROR: simulator exited with status $rc"; exit 1; }
-if echo "$out" | grep -qa "DEBUG: FAIL"; then
-  echo "ERROR: the debug-module testbench reported a problem"; exit 1
+set +e
+out="$("${args[@]}" 2>&1)"; rc=$?
+set -e
+printf '%s\n' "$out"
+if [ "$rc" -ne 0 ]; then
+  echo "ERROR: $label: simulator exited $rc"; exit 1
 fi
-echo "$out" | grep -qa "DEBUG: PASS" || {
-  echo "ERROR: the debug-module testbench printed no passing verdict"; exit 1; }
-exit 0
+if ! printf '%s\n' "$out" | grep -qE "$want"; then
+  echo "ERROR: $label: expected verdict /$want/ not found in the run output"; exit 1
+fi
+if printf '%s\n' "$out" | grep -qE "$bad"; then
+  echo "ERROR: $label: the run reported a verdict matching /$bad/"; exit 1
+fi
