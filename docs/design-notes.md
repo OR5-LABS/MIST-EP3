@@ -34,6 +34,6 @@ The custom instructions become the standard ones when they are fetched. `MTAS` k
 | Instruction | Clock cycles |
 | :--- | :---: |
 | Most | 2 |
-| Load / store | @@CL@@ / @@CS@@ |
+| Load / store | 4 / 2 |
 | Multiply | 4 |
-| `LR` / `SC` / `AMO` | @@CLR@@ / @@CSC@@ / @@CAMO@@ |
+| `LR` / `SC` / `AMO` | 6 / 4 / 8 |
