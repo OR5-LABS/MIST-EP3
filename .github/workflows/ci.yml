@@ -27,11 +27,8 @@ jobs:
           echo "RISCV_TC=$HOME/rvtc" >> "$GITHUB_ENV"
           echo "$HOME/rvtc" >> "$GITHUB_PATH"
 
-      # No extra packages are needed for the ISA suites: the riscv-tests
-      # sources are vendored under third_party/ and are built with the same
-      # RISC-V toolchain installed above.
-      - name: Standard RV32A atomics across 4 harts
-        run: bash run_lrsc_std.sh
+      - name: Negative controls
+        run: bash run_negative.sh
 
       - name: Run tests
         run: bash run_tests.sh
@@ -41,4 +38,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-logs
-          path: build/test-logs/
+          path: |
+            build/test-logs/

@@ -1,45 +1,39 @@
-<p align="center"><a href="https://or5.org"><img src="assets/or5-logo.png" alt="OR5 Labs" width="120"></a></p>
+# MIST-EP3 design notes
 
-# MIST-EP3
+Each hart is the MIST-ES core with atomics (`shared/mist_es/rtl/mist_es_core.sv`) and `SMP` = 1. `rtl/mist_ep3_bus.sv` connects the
+harts to one data memory. The instructions are described in the [README](../README.md).
 
-**Multi-core (SMP) cluster of RV32IMAC harts**. Part of the OR5 Labs OR5 core family.
+## Memory bus
 
-[![CI](https://github.com/OR5-LABS/mist_ep3/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/mist_ep3/actions/workflows/ci.yml)
+| Cycle | Load | Store |
+| :---: | :--- | :--- |
+| 1 | The hart presents the request; it goes into the request register of the hart | the same |
+| 2 | The bus picks a hart; the address goes to the memory | the same; the hart goes on in this cycle if it is picked |
+| 3 | The hart takes the data | |
 
-> **Status: research prototype.** What has been tested is in [tests.md](../tests.md).
+- **Registers first:** arbitration and the memory address start from the request registers, so the path from a hart to the memory
+  ends at a register.
+- **Order:** a hart presents nothing new before its last request is done, except directly after a store that is being done. So the
+  accesses of a hart reach the memory in program order, and all harts see one order of all accesses.
+- **Round robin:** the hart after the last winner is first.
 
-## Purpose
+## Atomics
 
-The family's multi-core building block: a hart designed to share one memory system with other harts.
+1. The hart raises `bus_lock` and waits. The bus arbitrates it like a request.
+2. When it wins, `bus_own` follows. From now on no other hart gets the memory.
+3. `AMO`: read, compute, write. `LR`: read, and set the reservation. `SC`: look at the reservation and write in the same cycle.
+4. The ownership ends when the lock has fallen and the last write is done.
 
-| | |
-|---|---|
-| ISA | RV32IMAC_Zifencei, no CSRs, and custom synchronisation instructions |
-| Specialty | Tiled multi-core with a shared memory system. |
-| License | MIT |
+The bus announces every write to all other harts (`snoop`), which end a reservation of that word. An `SC` decides only while its hart
+owns the memory, so no write can come between the decision and its own write.
 
-## Microarchitecture
+The custom instructions become the standard ones when they are fetched. `MTAS` keeps one more bit, which stores 1 instead of `rs2`.
 
-- Compact multi-cycle hart: `FETCH → DECODE → EXEC → {LOAD | STORE | AMO | MULDIV | bypass} → WB`.
-- Drives the shared bus only in LOAD/STORE/AMO states, so an arbiter can grant one hart per cycle.
-- A standard atomic is a read and a write on the bus. The arbiter gives the lock to the hart that it grants the read, and serves
-  nobody else before the write. Custom atomics need one bus cycle.
-- Every hart keeps its own `LR.W` reservation and watches the writes of the others; the reservations of `MLR` are in the SoC.
+## Clock cycles without waiting for other harts
 
-## Known limitations
-
-- No caches or coherence protocol; harts share one bus.
-- Each hart has its own instruction port, but stores do not change the instruction memory.
-
-## Vendored dependencies
-
-- Stateless datapath leaf cells from the OR5-era Three-SIPP-ESR (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/three_sipp_esr/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/three_sipp_esr](https://github.com/OR5-LABS/three_sipp_esr).
-- Common test programs, linker script and `bin2hex.py` from the OR5 tree are vendored in `shared/sw/`.
-
-## The OR5 family
-
-See [or5.org](https://or5.org) and the other OR5-LABS repositories. Each core has a distinct role; pick the one whose purpose matches your workload.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+| Instruction | Clock cycles |
+| :--- | :---: |
+| Most | 2 |
+| Load / store | @@CL@@ / @@CS@@ |
+| Multiply | 4 |
+| `LR` / `SC` / `AMO` | @@CLR@@ / @@CSC@@ / @@CAMO@@ |

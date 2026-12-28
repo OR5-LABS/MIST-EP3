@@ -13,7 +13,7 @@
 
 </div>
 
-An **RV32IMAC** multi-core SMP (Symmetric Multi-Processing) node with 2 to 4 harts.
+An **RV32IMAC** multi-core node with 2 to 4 harts on one shared data memory.
 
 ![diagram](diagram.svg)
 
@@ -23,28 +23,54 @@ An **RV32IMAC** multi-core SMP (Symmetric Multi-Processing) node with 2 to 4 har
 
 | | |
 | :--- | :--- |
-| **ISA** | `RV32IMAC_Zifencei`, no CSRs, and custom synchronisation instructions |
-| **Microarchitecture** | Multi-cycle FSM tile (`FETCH` → `DECODE` → `EXEC` → `LOAD/STORE/AMO` → `WB`) |
-| **Multi-Core Topology** | 2 to 4 equal harts on one memory port with round-robin arbitration |
-| **Atomics** | Standard RV32A (`LR.W`, `SC.W`, `AMO<OP>.W`) + Custom-0 (`MTAS`, `MSWAP`, `MADD`, `MLR`, `MSC`) |
-| **Reservations** | Every write of another hart to the reserved word ends the reservation |
+| **ISA** | `RV32IMAC_Zicsr_Zifencei_Zicntr` and custom synchronisation instructions |
+| **Harts** | 2 to 4 (parameter `NH`), each a multi-cycle core with its own CSRs, traps, interrupts and debug port |
+| **Shared memory** | One data memory port, one access in every cycle, round robin |
+| **Atomics** | RV32A (`LR.W`, `SC.W`, `AMO<op>.W`) and the custom instructions `MTAS`, `MSWAP`, `MADD`, `MLR`, `MSC` |
 | **Memory order** | Aligned accesses of all harts take effect one after the other (sequential consistency) |
-| **Inter-Hart Mailbox** | 1-word mailbox with a pending flag |
 | **Privilege Modes** | Machine (M) |
-| **Bus Interfaces** | Instruction memory (32 KB) with one port per hart; shared data memory (32 KB); read data in the same cycle |
-| **Debug** | Simple debug port (`-DRISCV_DEBUG`): halt, resume, register access |
+| **Interrupts** | Machine timer, software and external, separate for each hart |
+| **Bus Interfaces** | One instruction port for each hart, one shared data port, for synchronous memories |
+| **Debug** | Debug port of each hart: halt, resume, single step, register and CSR access |
 | **Target FPGA** | Digilent Arty A7-100T |
 
 ---
 
 ## Features
 
-- **Low bus contention:** a hart requests the shared bus only for loads, stores and atomics
-- **Indivisible atomics:** a two-beat read-modify-write with the bus locked
-- **Bounded waiting:** with N harts, a request waits at most 2 (N − 1) cycles for the bus
-- **Fault report:** an instruction that is not implemented, or a misaligned atomic, has no effect and is reported on output signals; the hart continues
-- **Misaligned loads and stores** complete in hardware as two memory accesses; other harts can access the memory in between
+- **Atomics own the memory:** from the read of an atomic to its write no other hart has access; this is proved for 2, 3 and 4 harts
+- **Reservations:** every write of another hart to the reserved word ends the reservation
+- **Fair:** no hart is overtaken twice by the same other hart
+- **Traps:** instructions that do not exist and misaligned atomics trap; other misaligned loads and stores complete in hardware as
+  two accesses, and other harts can access the memory in between
 - **Plain SystemVerilog** without proprietary IP
+
+---
+
+## Performance
+
+Measured on a Digilent Arty A7-100T with 4 harts, code and data in on-chip block RAM, GCC 14.2.0. CoreMark uses the unmodified EEMBC sources and runs for more than 10 seconds; on 4 harts each hart runs its own copy. Dhrystone is built without inlining.
+
+| Benchmark | Harts in use | 100 MHz |
+| :--- | :---: | :---: |
+| CoreMark, `rv32im` | 4 | @@CM4@@ |
+| CoreMark, `rv32im` | 1 | @@CM1@@ |
+| Dhrystone 2.1 | 1 | @@DH@@ |
+
+Board logs and the steps to reproduce the scores: [fpga/arty_bench/](fpga/arty_bench/).
+
+---
+
+## FPGA Implementation
+
+Four harts and the memory bus, placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg324-1` (slowest speed grade).
+
+| | |
+| :--- | :---: |
+| Clock (timing met) | 100 MHz |
+| LUTs | @@LUT@@ |
+| Registers | @@FF@@ |
+| DSP blocks | @@DSP@@ |
 
 ---
 
@@ -52,10 +78,11 @@ An **RV32IMAC** multi-core SMP (Symmetric Multi-Processing) node with 2 to 4 har
 
 | Method | Result |
 | :--- | :--- |
-| Formal proof for 2, 3 and 4 harts: atomics are not interrupted, reservations, waiting time | proved |
-| Random programs on 2, 3 and 4 harts, checked against one golden memory | 19,000,020 instructions, 0 errors |
-| RISC-V architecture tests (`riscv-arch-test`, Sail reference), unprivileged | **89 / 89** |
-| Upstream `riscv-tests` for RV32IMAC | 62 / 62 |
+| Formal proof for 2, 3 and 4 harts: atomics are not interrupted, accesses arrive once, unchanged and in order, no hart starves | proved |
+| Random programs on 2, 3 and 4 harts, checked against one golden memory | @@SMP@@ instructions, 0 errors |
+| Random programs with interrupts compared with Spike, one hart beside a second one on the same memory | @@SPIKE@@ instructions, 0 differences |
+| RISC-V architecture tests (`riscv-arch-test`, Sail reference), one hart | **145 / 145** |
+| Upstream `riscv-tests` for RV32IMAC and machine mode, one hart | 76 / 78; the others test triggers and memory protection |
 
 Details: [tests.md](tests.md).
 
@@ -76,60 +103,52 @@ Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
 ## Build & Test
 
 ```bash
-./build.sh            # 2-hart SMP smoke test
-./build_smp4.sh       # 4-hart custom MLR/MSC stress test
-./run_lrsc_std.sh     # 4-hart standard lr.w/sc.w stress test
-./run_rules.sh        # 4 harts: all atomics under contention, rules, fault report
-./run_debug.sh        # debug port test
-./build_rvfi.sh       # retirement trace
-./run_tests.sh        # full regression battery checked against tests/expected.txt
+./build.sh          # directed programs on 2 and 4 harts
+./run_smp.sh        # random programs on 2, 3 and 4 harts
+./run_debug.sh      # debug port
+./run_negative.sh   # negative controls: bugs put in on purpose must be found
+./run_tests.sh      # all of these, checked against tests/expected.txt
 ```
-
-`make` runs the smoke test; `make help` lists the shortcuts for the other scripts.
 
 ---
 
-## SMP & Custom-0 Atomics Instruction Set
+## Synchronisation Instructions
 
-All custom SMP instructions use the RISC-V custom-0 major opcode (`0x0B`).
+R-type, opcode custom-0 (`0x0B`), `funct7` = 0. They do the same as the standard instructions beside them and share their reservation.
 
-| funct3 | Mnemonic | Operation | Description |
+| funct3 | Instruction | Operation | Same as |
 | :---: | :--- | :--- | :--- |
-| `0x0` | `MTAS rd, (rs1)` | `rd = mem[rs1]; mem[rs1] = 1` | Atomic test-and-set |
-| `0x1` | `MSWAP rd, rs2, (rs1)` | `rd = mem[rs1]; mem[rs1] = rs2` | Atomic swap |
-| `0x2` | `MADD rd, rs2, (rs1)` | `rd = mem[rs1]; mem[rs1] += rs2` | Atomic fetch-and-add |
-| `0x3` | `MLR rd, (rs1)` | `rd = mem[rs1]; arm_resv(rs1)` | Load and reserve the word |
-| `0x4` | `MHART rd` | `rd = HART_ID` | Number of the hart |
-| `0x5` | `MSC rd, rs2, (rs1)` | `if valid: mem[rs1]=rs2, rd=0; else rd=1` | Store if the reservation of `MLR` still holds |
+| `0x0` | `MTAS rd, (rs1)` | `rd = mem[rs1]; mem[rs1] = 1` | `AMOSWAP.W` with 1 |
+| `0x1` | `MSWAP rd, rs2, (rs1)` | `rd = mem[rs1]; mem[rs1] = rs2` | `AMOSWAP.W` |
+| `0x2` | `MADD rd, rs2, (rs1)` | `rd = mem[rs1]; mem[rs1] = rd + rs2` | `AMOADD.W` |
+| `0x3` | `MLR rd, (rs1)` | `rd = mem[rs1]`, reserve the word; `rs2` must be `x0` | `LR.W` |
+| `0x4` | `MHART rd` | `rd` = number of the hart; `rs1` and `rs2` must be `x0` | `CSRR rd, mhartid` |
+| `0x5` | `MSC rd, rs2, (rs1)` | with a valid reservation `mem[rs1] = rs2; rd = 0`, else `rd = 1` | `SC.W` |
 
-These instructions take one bus cycle and work on the shared data memory; elsewhere they read zero and
-write nothing. The address must be a multiple of 4. `LR.W` pairs with `SC.W`, and `MLR` with `MSC`; the two
-kinds of reservation are separate. A store or atomic of another hart to the word ends both.
+All other codes are illegal instructions. Every store, atomic, trap and interrupt of a hart ends its own reservation.
+
+### Memory Interface
+
+- Synchronous: address in one cycle, data in the next. The data memory takes one access in every cycle and has no wait input.
+- An instruction memory port must hold its output until the next `imem_en`, as block RAM does.
+- A load of a hart takes one cycle more than in a single core, and more while other harts are served first. A store costs nothing
+  extra if the memory is free.
 
 ### Memory Map
 
-| Address Range | Size | Access | Description |
-| :--- | :---: | :---: | :--- |
-| `0x0000_0000 – 0x0000_7FFF` | 32 KB | fetch | Instruction memory, the same for all harts |
-| `0x1000_0004` | 4 B | R | Number of harts |
-| `0x1000_0008` | 4 B | R/W | Mailbox; a write sets the pending flag, a read clears it |
-| `0x1000_000C` | 4 B | R/W | Bit 0: pending flag; a write clears it |
-| `0x2000_0000` | 4 B | W | `tohost`, for simulation |
-| `0x8000_0000 – 0x8000_7FFF` | 32 KB | R/W | Shared data memory |
+The harts have no fixed addresses except the reset address (parameter `RESET_PC`), the same for all. The small SoC for the tests,
+`rtl/mist_ep3_soc.sv`, uses these:
+
+| Address | Description |
+| :--- | :--- |
+| `0x0000_0000` | Program memory, 32 KB, for instructions only |
+| `0x1000_0004` | Number of harts |
+| `0x1000_0008` | Mailbox; a write sets the flag, a read clears it |
+| `0x1000_000C` | Bit 0: mailbox full; a write clears it |
+| `0x2000_0000` | `tohost`: end of a test |
+| `0x8000_0000` | Shared data memory, 32 KB |
 
 The mailbox holds one message and does not protect it: with several senders or receivers, use a lock.
-All harts start at address 0 after reset; `MHART` tells them apart.
-
-### Faults
-
-The harts have no trap handler. An instruction that faults changes nothing, and the hart continues with
-the next one. `fault_valid` (one bit per hart), `fault_cause` and `fault_pc` report it for one clock cycle.
-
-| Cause | Meaning |
-| :---: | :--- |
-| 2 | Instruction not implemented |
-| 3, 11 | `EBREAK` (with the debug port it halts the hart instead), `ECALL` |
-| 4, 6 | Misaligned `LR` or `MLR`, other misaligned atomic |
 
 ---
 
@@ -138,14 +157,16 @@ the next one. `fault_valid` (one bit per hart), `fault_cause` and `fault_pc` rep
 ```
 MIST-EP3/
 ├── rtl/
-│   ├── mist_ep3_core.sv        RV32IMAC multi-cycle tiled hart
-│   └── mist_ep3_soc.sv         SMP SoC with multi-hart arbiter & atomics
-├── shared/                     shared leaf cells (ALU, MulDiv, RegFile, ImmGen, RVC)
+│   ├── mist_ep3_core.sv        harts and memory bus, connected
+│   ├── mist_ep3_bus.sv         requests of the harts, round robin, ownership for atomics
+│   ├── mist_ep3_soc.sv         small SoC with memories and a mailbox, for the tests
+│   └── files.sh                list of the RTL files, for the scripts
+├── shared/mist_es/rtl/         the MIST-ES scalar core; SMP = 1 for several harts
+├── fpga/arty_bench/            CoreMark and Dhrystone on the Arty A7-100T, with results
+├── programs/                   directed test programs
 ├── tb/                         testbenches
-├── tests/                      regression list (expected.txt), formal proof
-├── verif/                      random multi-hart programs, architecture tests: set-up and results
-├── programs/                   directed programs for one and several harts
-└── sw/                         binary-to-hex utility
+├── tests/                      expected results of the regression, formal proof
+└── verif/                      random multi-hart programs, architecture tests, comparison with Spike
 ```
 
 ---
