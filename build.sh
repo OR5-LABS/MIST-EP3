@@ -1,55 +1,20 @@
 #!/usr/bin/env bash
-# Build & run the MIST-EP3 multi-core / HPC smoke under Verilator.
-# Exits non-zero if the build fails or the testbench does not report PASS.
-set -uo pipefail
+# build.sh — build and run MIST-EP3 in Verilator: directed programs on 2 and 4 harts.
+#   ./build.sh [sim]     ./build.sh clean
+set -euo pipefail
 cd "$(dirname "$0")"
-G=shared/three_sipp_esr/rtl
-VERILATOR="${VERILATOR:-verilator}"
-
-# toolchain auto-detection
-if [ -z "${RISCV_GCC:-}" ]; then
-  for cand in riscv64-unknown-elf-gcc riscv-none-elf-gcc riscv64-elf-gcc riscv32-unknown-elf-gcc; do
-    if command -v "$cand" >/dev/null 2>&1; then
-      RISCV_GCC="$cand"
-      break
-    fi
-  done
-fi
-GCC="${RISCV_GCC:-riscv-none-elf-gcc}"
-PREFIX="${GCC%gcc}"
-OBJCOPY="${PREFIX}objcopy"
-PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
-
-ACTION="${1:-}"
-
-mkdir -p sim programs/build build/test-logs
-
-# compile the smoke (.text.init at IMEM 0 via the shared link.ld)
-set -e
-"$GCC" -march=rv32im -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
-  -T shared/sw/link.ld programs/mist_ep3_smoke.S -o programs/build/mist_ep3_smoke.elf
-"$OBJCOPY" -O binary -j .text programs/build/mist_ep3_smoke.elf programs/build/mist_ep3_smoke.bin
-"$PYTHON" shared/sw/bin2hex.py programs/build/mist_ep3_smoke.bin programs/build/mist_ep3_smoke.hex
-set +e
-
-echo "Building MIST-EP3 SoC (DISTINCT dual-hart mist_ep3_core + hardware atomic/mailbox)..."
-if [ ! -x sim/Vtb_mist_ep3 ] || [ "$G/three_sipp_esr_pkg.sv" -nt sim/Vtb_mist_ep3 ] || [ rtl/mist_ep3_core.sv -nt sim/Vtb_mist_ep3 ] || [ rtl/mist_ep3_soc.sv -nt sim/Vtb_mist_ep3 ] || [ tb/tb_mist_ep3.sv -nt sim/Vtb_mist_ep3 ]; then
-  if ! "$VERILATOR" --binary --timing -Wno-fatal -I"$G" -Irtl \
-        "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
-        "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
-        rtl/mist_ep3_core.sv rtl/mist_ep3_soc.sv tb/tb_mist_ep3.sv -o ../sim/Vtb_mist_ep3 > build/test-logs/mist_ep3.verilator.log 2>&1; then
-    cat build/test-logs/mist_ep3.verilator.log || true
-    echo "ERROR: verilator could not build sim/Vtb_mist_ep3"; exit 1
-  fi
-fi
-
-echo "Running MIST-EP3 SMP smoke..."
-out=$(./sim/Vtb_mist_ep3 "+IMEM=$(pwd)/programs/build/mist_ep3_smoke.hex" 2>&1); rc=$?
-echo "$out"
-[ "$rc" -eq 0 ] || { echo "ERROR: simulator exited with status $rc"; exit 1; }
-if echo "$out" | grep -qaE "\[TB\] (FAIL|TIMEOUT)|^ERROR"; then
-  echo "ERROR: the smoke testbench reported a problem"; exit 1
-fi
-echo "$out" | grep -qa "\[TB\] PASS" || {
-  echo "ERROR: the smoke testbench printed no passing verdict"; exit 1; }
-exit 0
+[[ "${1:-sim}" == clean ]] && { rm -rf sim programs/build obj_dir; echo "Cleaned."; exit 0; }
+source rtl/files.sh; mkdir -p sim programs/build
+PRE=""; for p in ${RISCV_TC:+"$RISCV_TC/riscv-none-elf-"} riscv-none-elf- riscv64-unknown-elf- riscv64-elf- riscv32-unknown-elf-; do command -v "${p}gcc" > /dev/null && { PRE=$p; break; }; done
+[ -n "$PRE" ] || { echo "ERROR: RISC-V GCC not found."; exit 1; }
+for t in tb_mist_ep3 tb_mist_ep3_smp4; do
+  ${VERILATOR:-verilator} --binary --timing -j 2 -fno-life -Wno-fatal -Wno-lint -I$K --top-module $t --Mdir sim/$t $F rtl/mist_ep3_soc.sv tb/$t.sv > sim/$t.log 2>&1 || { tail -20 sim/$t.log; exit 1; }
+done
+st=0
+run(){   # program, testbench
+  "${PRE}gcc" -march=rv32ima_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax -Wl,-Ttext=0 programs/mist_ep3_$1.S -o programs/build/$1.elf
+  "${PRE}objcopy" -O binary -j .text programs/build/$1.elf programs/build/$1.bin; python3 shared/sw/bin2hex.py programs/build/$1.bin programs/build/$1.hex > /dev/null
+  echo "== $1 =="; sim/$2/V$2 +IMEM=programs/build/$1.hex | grep '^\[TB\]' | tee sim/$1.txt; grep -q '^\[TB\] PASS' sim/$1.txt || st=1
+}
+run smoke tb_mist_ep3; run smp4 tb_mist_ep3_smp4; run lrsc_std tb_mist_ep3_smp4; run rules tb_mist_ep3_smp4
+exit $st

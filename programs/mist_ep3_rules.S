@@ -17,6 +17,8 @@
     .section .text.init, "ax"
     .globl _start
 _start:
+    la   t0, trap
+    csrw mtvec, t0
     .word 0x0000428B              # MHART x5
     li   s0, C
     li   s11, 0
@@ -75,7 +77,22 @@ _start:
     li   a0, 2
     sw   a0, 0(s7)
 8:
-    # barrier
+    # 7: every hart has its own CSRs and traps: mhartid, and an ECALL that adds the number of the hart
+    csrr a3, mhartid
+    beq  a3, x5, 7f
+    li   s11, 1 << 8
+7:  addi a3, x5, 0x100
+    csrw mscratch, a3
+    li   s8, 0
+    ecall
+    addi s8, s8, -1
+    csrr a4, mscratch
+    addi s3, s0, 24
+    amoadd.w x0, a4, (s3)
+    amoadd.w x0, s8, (s3)
+    # barrier; the harts above 0 leave their failed checks for hart 0
+    addi s3, s0, 28
+    amoor.w x0, s11, (s3)
     addi s3, s0, 16
     amoadd.w x0, a1, (s3)
     bnez x5, park
@@ -88,31 +105,44 @@ _start:
     CHECK 0, a0, 4 * N * 2
     lw   a0, 12(s0)
     CHECK 1, a0, 0
+    lw   a0, 24(s0)
+    CHECK 7, a0, 4 * 0x100 + 0 + 1 + 2 + 3
+    lw   a0, 28(s0)
+    or   s11, s11, a0
 
     # From here on hart 0 alone.
-.macro NOTHING n, code:vararg             # the instruction must leave a0 alone
+.macro TRAPS n, cause, tval, code:vararg   # the instruction must trap once, and leave a0 alone
     li   a0, 0x5A5A5A5A
+    li   s8, 0
     \code
     CHECK \n, a0, 0x5A5A5A5A
+    CHECK \n, s8, 1
+    CHECK \n, s9, \cause
+    CHECK \n, s10, \tval
 .endm
-    # 2: FENCE ignores its register fields; encodings that do not exist write nothing
+    # 2: FENCE ignores its register fields; encodings that do not exist trap
     li   s1, 0x80000400
     li   a5, 0x1234
     sw   a5, 0(s1)
-    NOTHING 2, .word 0x0ff4850f                          # fence with rd = a0, rs1 = s1
-    NOTHING 2, .word 0x0004a507                          # FLW opcode, rd = a0
-    NOTHING 2, .insn r 0x33, 1, 0x20, a0, s1, s1
-    NOTHING 2, .insn i 0x03, 3, a0, s1, 0
-    NOTHING 2, .insn r 0x0B, 6, 0, a0, s1, s1
-    NOTHING 2, .insn r 0x2F, 2, 0x14, a0, s1, s1         # atomic, funct5 = 00101
-    NOTHING 2, .insn r 0x2F, 3, 0, a0, s1, s1            # amoadd.d
+    li   a0, 0x5A5A5A5A
+    .word 0x0ff4850f                                     # fence with rd = a0, rs1 = s1
+    CHECK 2, a0, 0x5A5A5A5A
+    TRAPS 2, 2, 0x0004a507, .word 0x0004a507                          # FLW opcode, rd = a0
+    TRAPS 2, 2, 0x40949533, .insn r 0x33, 1, 0x20, a0, s1, s1
+    TRAPS 2, 2, 0x0004b503, .insn i 0x03, 3, a0, s1, 0
+    TRAPS 2, 2, 0x0094e50b, .insn r 0x0B, 6, 0, a0, s1, s1
+    TRAPS 2, 2, 0x2894a52f, .insn r 0x2F, 2, 0x14, a0, s1, s1         # atomic, funct5 = 00101
+    TRAPS 2, 2, 0x0094b52f, .insn r 0x2F, 3, 0, a0, s1, s1            # amoadd.d
+    TRAPS 2, 2, 0x0294950b, .insn r 0x0B, 1, 1, a0, s1, s1         # custom atomic with other bits set
+    TRAPS 2, 2, 0x0014b50b, .insn r 0x0B, 3, 0, a0, s1, x1         # MLR with rs2
     lw   a3, 0(s1)
     CHECK 2, a3, 0x1234
-    # 3: misaligned atomics have no effect
+    # 3: misaligned atomics trap and have no effect
     addi s3, s1, 2
-    NOTHING 3, amoadd.w a0, a5, (s3)
-    NOTHING 3, lr.w a0, (s3)
-    NOTHING 3, .insn r 0x0B, 1, 0, a0, s3, a5            # MSWAP
+    TRAPS 3, 6, 0x80000402, amoadd.w a0, a5, (s3)
+    TRAPS 3, 4, 0x80000402, lr.w a0, (s3)
+    TRAPS 3, 6, 0x80000402, .insn r 0x0B, 1, 0, a0, s3, a5            # MSWAP
+    TRAPS 3, 4, 0x80000402, .insn r 0x0B, 3, 0, a0, s3, x0            # MLR
     lw   a3, 0(s1)
     CHECK 3, a3, 0x1234
     # 4: a custom atomic outside the shared memory reads zero, not another word
@@ -141,3 +171,12 @@ _start:
 1:  sw   t1, 0(t0)
 2:  j    2b
 park: j   park
+    .balign 4
+trap:                                       # s8: number of traps, s9: mcause, s10: mtval
+    addi s8, s8, 1
+    csrr s9, mcause
+    csrr s10, mtval
+    csrr t6, mepc
+    addi t6, t6, 4
+    csrw mepc, t6
+    mret
