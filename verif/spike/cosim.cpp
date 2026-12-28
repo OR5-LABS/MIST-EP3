@@ -59,8 +59,10 @@ int main(int ac, char **av) {
       if (cus) { u32 keep = raw & 0xF80, a1 = raw & 0xF8000, b2 = raw & 0x1F00000; raw = op3 == 4 ? 0xF1402073 | keep : (op3 < 2 ? 1u : op3 == 2 ? 0u : op3 == 3 ? 2u : 3u) << 27 | b2 | a1 | 0x202F | keep; if (op3 == 0) raw = (raw & ~0x1F00000u) | ((a1 >> 15) == 5 ? 6u : 5u) << 20; }
       if ((raw & 3) == 3 && !cus && !t.rtrap && t.rin != raw) return fail("encoding");
       bool sc = (raw & 0xF800707F) == 0x1800202F;
-      if (sc && !t.rtrap && sc_may_fail) { u32 a = r.s()->XPR[raw >> 15 & 31]; bool wrote = !ds.empty() && ds.front().a == (a & (MEMB - 1)) && ds.front().m == ~0u && ds.front().d == (u32)r.s()->XPR[raw >> 20 & 31];
-        if ((t.rrd ? t.rval == 1 : !wrote) && r.p->get_mmu()->check_load_reservation(a, 4)) { ok["SC fails after another store, atomic, trap or xRET of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop)"]++; r.p->get_mmu()->yield_load_reservation(); } }
+      if (sc && !t.rtrap && t.rrd && (t.rval != 0) == t.rscw) return fail("the result of SC does not say whether it wrote");
+      if (sc && !t.rtrap && sc_may_fail) { u32 a = r.s()->XPR[raw >> 15 & 31];
+        if (getenv("SHOWSC") && !t.rrd && !ds.empty()) printf("SC to x0 at %08x: core %s, value %08x, next store of the core [%x]=%08x, address %x\n", pc, t.rscw ? "wrote" : "did not write", (u32)r.s()->XPR[raw >> 20 & 31], ds.front().a, ds.front().d, a & (MEMB - 1));
+        if (!t.rscw && r.p->get_mmu()->check_load_reservation(a, 4)) { ok["SC fails after another store, atomic, trap or xRET of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop)"]++; r.p->get_mmu()->yield_load_reservation(); } }
       u32 before_csr = nextirq ? 0 : lastcsr; bool pmpw = CORE_PMP && (before_csr == 0x300 || before_csr == 0x747 || (before_csr >= 0x3A0 && before_csr < 0x3C0)); const char *pmpn = before_csr == 0x300 ? "mstatus" : before_csr == 0x747 ? "mseccfg" : before_csr < 0x3B0 ? "pmpcfg" : "pmpaddr";
       if (pmpw && (pc & 2) && (raw & 3) == 3) seen[std::string("instruction over two words directly after a write to ") + pmpn]++;
       u32 cn = 0; lastcsr = 0; bool xret = raw == 0x30200073 || raw == 0x10200073; if ((raw & 0x7f) == 0x73 && (raw >> 12 & 3)) cn = raw >> 20;
