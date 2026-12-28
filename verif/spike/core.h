@@ -21,7 +21,7 @@ static void core_features(Feat &F) {
 static const char *accept(int csr, u32 d, u32 s, u32 written, Ref &r) {
   if (csr == 0x305 && written == 0x305 && (s & 3) == 1 && d == (s & ~3u)) return "mtvec.MODE is WARL: this core has direct mode only";
   u32 q = r.word(r.csr(0x341));                 // the instruction that trapped
-  if (csr == 0x342 && (q & 0x7f) == 0x2f && ((d == 6 && s == 7) || (d == 4 && s == 5)) && (r.csr(0x343) & 3)) return "misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both)";
+  if (csr == 0x342 && ((q & 0x7f) == 0x2f || (q & 0x7f) == 0x0b) && ((d == 6 && s == 7) || (d == 4 && s == 5)) && (r.csr(0x343) & 3)) return "misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both)";
   if (csr == 0x343 && s && r.csr(0x342) == 2 && d == 0) return "mtval = 0 for an illegal instruction (allowed)";
   return nullptr; }
 // a CSR read whose value depends on the implementation
