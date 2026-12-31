@@ -120,7 +120,7 @@ _start:
     CHECK \n, s9, \cause
     CHECK \n, s10, \tval
 .endm
-    # 2: FENCE ignores its register fields; encodings that do not exist trap
+    # 2: FENCE ignores its register fields; undefined encodings trap
     li   s1, 0x80000400
     li   a5, 0x1234
     sw   a5, 0(s1)

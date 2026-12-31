@@ -1,9 +1,9 @@
-# mist_ep3_smoke.S — SMP self-test for the MIST-EP3 dual-hart / HPC node.
+# mist_ep3_smoke.S — self-test for MIST-EP3 with 2 harts.
 #
 # BOTH harts fetch this same image from the shared IMEM and split on their
 # hardware hart-id (read with the custom MHART instruction).  They then
 # synchronise through shared DRAM + the custom hardware atomics and the MMIO
-# mailbox, exercising every MIST-EP3 specialty instruction with hand-computed
+# mailbox, exercising all custom instructions of MIST-EP3 with hand-computed
 # expected values.  Only hart 0, after observing hart 1's contribution, writes
 # tohost (1 => PASS, 2 => FAIL).
 #
@@ -158,7 +158,7 @@ hart0:
     bne  x14, x7, fail          # word must STILL be 1 (0x55 was NOT stored)
 
     # ---- LRSC3: intervening write to the reserved word breaks SC -------
-    # This is the inter-hart race guarantee, shown deterministically:
+    # This is the inter-hart race, shown deterministically:
     #   MLR reserves the word; an ordinary store to the SAME word clears the
     #   reservation; the following MSC must then FAIL and not overwrite.
     li   x13, 0x80000270        # &race_word

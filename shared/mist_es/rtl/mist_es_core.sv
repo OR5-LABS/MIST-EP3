@@ -1,18 +1,17 @@
 // ============================================================================
 // mist_es_core.sv — RV32IMAC, MULTI-CYCLE (non-pipelined) area-optimized core.
 //
-// MIST-ES is a tiny, area-optimized core: one instruction
+// MIST-ES is a small, area-optimized core: one instruction
 // at a time through a small FSM — no pipeline, no forwarding, no hazard logic.
-// It trades throughput for minimal area and trivially-provable correctness, and
-// uses pre-verified leaf cells (ALU, multiply/divide, register file,
-// CSR file).
+// It trades throughput for area, and is built from separate modules (ALU,
+// multiply/divide, register file, CSR file).
 //
 //   FETCH -> EXEC -> { (alu/branch/jump/store/csr/system) -> FETCH
 //                      (load)   -> LOAD -> FETCH
 //                      (muldiv) -> MD   -> FETCH
 //                      (atomic) -> AMO1..4 -> FETCH }
-// This is the MIST-ES core with atomics (ATOMIC=1), and with a mcycle that stops in debug mode,
-// so that the TMR repair can read and write it without a race.
+// This is the MIST-ES core with atomics (ATOMIC=1), and with a mcycle that stops in debug mode
+// (dcsr.stopcount = 1).
 //
 // S_FETCH also reads the registers, with the register numbers taken directly from the
 // arriving instruction: S_EXEC starts from registered operands. The instruction before has
@@ -23,7 +22,7 @@
 // extra state. Traps, MRET, interrupts and reset go through REQ, which presents pc.
 // With SECURE=1 loads and stores have one more state (MEM) for the PMP check, from registers.
 //
-// Verified against the golden RV32IM ISA model.
+// How it was tested: tests.md.
 // ============================================================================
 `include "mist_es_pkg.sv"
 
@@ -32,7 +31,7 @@ module mist_es_core
 #(
   parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000,
   // SECURE=1 adds User mode + 8-region PMP for M/U memory isolation.
-  // Default 0 keeps the minimal machine-mode-only footprint (byte-identical).
+  // Default 0: machine mode only.
   parameter bit SECURE = 1'b0,
   // LR/SC and AMO instructions; not available together with SECURE (no PMP check of them)
   parameter bit ATOMIC = 1'b1,
@@ -106,8 +105,8 @@ module mist_es_core
   input  logic [XLEN-1:0]   vec_wdata
 `ifdef RISCV_FORMAL
   ,
-  // RISC-V Formal Interface (riscv-formal). Sampled when rvfi_valid=1. Lets the
-  // standard riscv-formal checker prove ISA conformance.
+  // RISC-V Formal Interface (riscv-formal). Sampled when rvfi_valid=1. Used by the
+  // test benches.
   // Enabled only under -DRISCV_FORMAL (no synthesis cost).
   output logic              rvfi_valid,
   output logic [63:0]       rvfi_order,

@@ -1,11 +1,11 @@
-# mist_ep3_smp4.S — 4-HART LR/SC atomic-increment stress for the MIST-EP3 SMP node.
+# mist_ep3_smp4.S — 4-HART LR/SC increment test for MIST-EP3, with MLR and MSC.
 #
 # All FOUR harts fetch this same image from shared IMEM and discover their
 # identity with the custom MHART instruction.  Each hart then increments a
 # SINGLE shared counter in DRAM exactly ITERS times using an LR/SC loop
 # (MLR reserve -> add 1 -> MSC store-conditional, retry on failure).  Because
 # every store/atomic to the reserved word by ANY hart invalidates that hart's
-# reservation (per-hart reservations in mist_ep3_soc), no update can be lost:
+# reservation (each hart keeps its own reservation), no update can be lost:
 # the final counter MUST equal 4*ITERS exactly.
 #
 # Each hart, after finishing its ITERS increments, atomically fetch-adds 1 to a

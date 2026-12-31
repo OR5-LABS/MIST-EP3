@@ -57,3 +57,6 @@ compliance/
 
 # RISC-V Architecture Test: fetched/linked suite and build output (runner,
 # Makefile and target/ stay tracked)
+
+# Output of test and benchmark runs
+results/

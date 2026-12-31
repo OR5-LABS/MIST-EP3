@@ -23,7 +23,7 @@ struct Gen {
   static u32 Cs(u32 c, u32 f, u32 r1, u32 d) { return c << 20 | r1 << 15 | f << 12 | d << 7 | 0x73; }
   void li(u32 r, u32 v) { w(((v + 0x800) & ~0xfffu) | r << 7 | 0x37); w(I((s32)(v << 20) >> 20, r, 0, r, 0x13)); }
   void c16(u32 v) { h(v); h(1); }                       // a compressed instruction that may trap: the handler skips 4 bytes
-  // the custom atomics of MIST-EP3: MTAS MSWAP MADD MLR MHART MSC; one in 16 is a code that does not exist
+  // the custom atomics of MIST-EP3: MTAS MSWAP MADD MLR MHART MSC; one in 16 is an undefined code
   void smp1() { u32 f = R(6), a = R(5) ? 8 : 9, b = rs(), f7 = R(16) ? 0 : R(128); if (f == 3) b = R(16) ? 0 : b; if (f == 4) { a = b = 0; if (R(16) == 0) b = 3; } if (R(20) == 0) f = 6 + R(2);
     w(f7 << 25 | b << 20 | a << 15 | f << 12 | rd() << 7 | 0x0b); if (f == 3 && R(3)) w(rs() << 20 | a << 15 | 5 << 12 | rd() << 7 | 0x0b); }
   void simple() {

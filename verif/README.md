@@ -1,8 +1,7 @@
 # Verification of MIST-EP3 against reference models
 
 Three set-ups: random programs on several harts; the RISC-V Architectural Certification Tests, whose expected values come from the Sail reference model, and
-random programs that run on the core and on Spike at the same time. The tests are directed tests, not a full verification.
-Results are in `results/`, with the commit they belong to.
+random programs that run on the core and on Spike at the same time.
 
 | Path | Purpose |
 |---|---|
@@ -12,7 +11,7 @@ Results are in `results/`, with the commit they belong to.
 | `smp/` | Random programs on 2, 3 and 4 harts, checked against one golden memory; `run_smp.sh` uses them |
 | `spike/` | Random programs with interrupts on the core and on Spike, compared after every instruction, alone and beside a hart that uses the memory |
 
-The suite itself is not copied here. Needed: riscv-arch-test `ff048d2af0f435591255c37d2cd07a2f4b2b7c26` with its Python
+Needed: riscv-arch-test `ff048d2af0f435591255c37d2cd07a2f4b2b7c26` with its Python
 packages in an active virtual environment, the Sail RISC-V model 0.17.1, GCC 15 and Verilator. `$W` is a work directory on
 a file system that can execute files, `$ACT` the riscv-arch-test checkout.
 

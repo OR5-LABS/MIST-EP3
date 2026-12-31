@@ -1,28 +1,28 @@
 // ============================================================================
 // tb_mist_ep3_debug.sv — self-checking RISC-V Debug-Module testbench for the
 // multi-cycle MIST-EP3 core.  See run_debug.sh.
-//   vvp sim/tb_mist_ep3_debug            (add +NEG=1 for the negative control)
+//   ./run_debug.sh                        (add +NEG=1 for the negative control)
 //
 // MIST-EP3 exposes a DIRECT Debug-Module abstract interface (dbg_haltreq /
 // dbg_resumereq / dbg_ar_* — no on-core JTAG TAP), so this TB drives those
-// ports directly rather than bit-banging a scan chain.  It exercises the full
-// minimal-but-real DM contract on a REAL running program:
+// ports directly rather than bit-banging a scan chain.  It checks
+// these functions on a running program:
 //   1. HALT      : assert haltreq -> core enters debug mode at a fetch
 //                  boundary, saves pc->dpc (checked sane), sets dcsr.cause=3.
 //   2. GPR READ  : while halted, abstract-read x5 (a counter the program was
 //                  incrementing) and confirm it is nonzero / in range.
-//   3. GPR WRITE : abstract-write a fresh MAGIC value into x5, and set the
-//                  loop-exit flag x6, then read x5 back and confirm the write.
+//   3. GPR WRITE : abstract-write a fresh MAGIC value into x5 and x9, and set the
+//                  loop-exit flag x6; read x5 back and confirm the write.
 //   4. RESUME    : deassert haltreq, pulse resumereq -> pc<-dpc, the program
-//                  continues, breaks out of the spin loop, and STORES x5 to
+//                  continues, breaks out of the spin loop, and STORES x9 to
 //                  DRAM.  The stored word must equal the debug-written MAGIC,
-//                  proving the debug write is truly in effect after resume.
+//                  so the debug write is in effect after resume.
 //   5. EBREAK->DEBUG: with dcsr.ebreakm set, an EBREAK re-enters debug mode
-//                  (cause=1) instead of trapping — checked as a bonus.
+//                  (cause=1) instead of trapping.
 //
-// NEGATIVE CONTROL (+NEG=1): skip the x5 debug write.  The program then stores
-// its own (small) counter value instead of MAGIC, so the MAGIC check MUST fail
-// -> proves the store check is load-bearing.
+// NEGATIVE CONTROL (+NEG=1): skip the x9 debug write.  The program then stores
+// 0 instead of MAGIC, so the MAGIC check MUST fail
+// -> the store check notices a missing debug write.
 //
 // Reports DEBUG: PASS / DEBUG: FAIL.
 // ============================================================================

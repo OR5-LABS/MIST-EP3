@@ -1,8 +1,8 @@
 // ============================================================================
 // mist_es_debug.sv — RISC-V External Debug (Debug Spec 0.13.2) for MIST-ES.
 //
-// Provides a *standard* Debug Transport Module (JTAG DTM) + Debug Module (DM)
-// that OpenOCD + GDB drive out of the box.
+// A Debug Transport Module (JTAG DTM) and Debug Module (DM) with the registers below.
+// Used by mist_es_soc.sv.
 //
 //   JTAG TAP (IDCODE / DTMCS / DMI / BYPASS)
 //     └─ DMI  →  Debug Module registers
@@ -179,7 +179,7 @@ module mist_es_debug #(
       1'b0,                 // impebreak
       2'd0,
       resumeack, resumeack, // allresumeack / anyresumeack  [17:16]
-      2'd0,                 // havereset (allhavereset/anyhavereset) [15:14] (simplified)
+      2'd0,                 // havereset (allhavereset/anyhavereset) [15:14]: read 0
       1'b0,1'b0,
      ~dbg_halted, ~dbg_halted, // allrunning/anyrunning [11:10]
       dbg_halted, dbg_halted,  // allhalted/anyhalted   [9:8]

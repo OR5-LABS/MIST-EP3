@@ -4,6 +4,7 @@
 #          writes only with a live reservation. Register file, multiplier and instructions are arbitrary.
 #   bus    mist_ep3_bus with 2, 3 and 4 harts that do anything within those rules: one access at a time, unchanged and in order;
 #          nobody else while a hart owns the memory; nobody is overtaken twice by the same hart.
+# Each part assumes the rules that the other one proves.
 # Needs yosys with the slang frontend, yosys-smtbmc and an SMT solver (SOLVER, default boolector).
 set -uo pipefail
 W=$1; H=$(cd "$(dirname "$0")" && pwd); R=${2:-$H/../..}; M=${3:-prove}; S=${SOLVER:-boolector}; T=${T:-8}; rm -rf "$W"; mkdir -p "$W"; W=$(realpath "$W"); K=$R/shared/mist_es/rtl; e=0

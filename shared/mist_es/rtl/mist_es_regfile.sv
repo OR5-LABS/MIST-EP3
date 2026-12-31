@@ -1,7 +1,7 @@
 // ============================================================================
 // mist_es_regfile.sv — 32x32 register file. x0 hard-wired to zero.
-// Two async read ports, one sync write port. Write-first transparency is
-// handled by forwarding in the core, not here.
+// Two async read ports, one write port. Write-first transparency is optional
+// (WRITE_FIRST); mist_es_core.sv does not use it.
 // ============================================================================
 `include "mist_es_pkg.sv"
 

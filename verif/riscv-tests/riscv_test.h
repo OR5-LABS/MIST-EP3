@@ -1,4 +1,4 @@
-// Environment of riscv-tests for a core without CSRs and traps: a test ends with a store to tohost.
+// Environment of riscv-tests that uses no CSRs and no traps: a test ends with a store to tohost.
 #ifndef _ENV_PHYSICAL_SINGLE_CORE_H
 #define _ENV_PHYSICAL_SINGLE_CORE_H
 #define TESTNUM gp

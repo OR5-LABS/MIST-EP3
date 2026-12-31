@@ -1,6 +1,6 @@
-// tb_mist_ep3_smp4.sv — 4-hart LR/SC atomic-increment stress for the MIST-EP3 SMP node.
-//   vvp sim/tb_mist_ep3_smp4 +IMEM=programs/build/mist_ep3_smp4.hex
-// All 4 harts LR/SC-increment one shared counter ITERS times each; hart 0 then
+// tb_mist_ep3_smp4.sv — testbench for mist_ep3_soc with 4 harts. See build.sh.
+//   sim/tb_mist_ep3_smp4/Vtb_mist_ep3_smp4 +IMEM=programs/build/smp4.hex
+// In smp4 and lrsc_std all 4 harts LR/SC-increment one shared counter ITERS times each; hart 0 then
 // verifies the grand total == 4*ITERS and writes tohost (1=PASS, else FAIL).
 `timescale 1ns/1ps
 module tb_mist_ep3_smp4;
@@ -9,7 +9,7 @@ module tb_mist_ep3_smp4;
   logic [31:0] tohost; logic tohost_we;
   logic rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  // 4-hart instance — this is the deepening under test.
+  // 4 harts
   mist_ep3_soc #(.NH(4)) dut(
     .clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),

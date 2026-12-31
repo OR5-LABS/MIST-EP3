@@ -1,5 +1,5 @@
-// tb_mist_ep3.sv — smoke testbench for the MIST-EP3 multi-core / HPC SoC.
-//   vvp sim/tb_mist_ep3 +IMEM=programs/build/mist_ep3_smoke.hex
+// tb_mist_ep3.sv — smoke testbench for mist_ep3_soc with 2 harts. See build.sh.
+//   sim/tb_mist_ep3/Vtb_mist_ep3 +IMEM=programs/build/smoke.hex
 // tohost == 1 -> PASS, else FAIL.
 `timescale 1ns/1ps
 module tb_mist_ep3;
