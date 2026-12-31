@@ -4,7 +4,7 @@ MIST-EP3 has 2 to 4 multi-cycle RV32IMAC harts on one shared data memory.
 
 | | |
 | :--- | :--- |
-| Tested RTL | commit `75c017f` |
+| Tested RTL | commit `75c017f`; later commits change comments, the ID register `marchid`, which reads zero |
 | Simulator | Verilator 5.036 |
 | Compiler | xPack GCC 14.2.0; GCC 15 for the architecture tests |
 | Reference models | Spike `7d673bd`, Sail RISC-V model 0.17.1 |
