@@ -262,17 +262,7 @@ AMD Vivado 2023.2, `xc7a100tcsg324-1` (slowest speed grade), benchmark design wi
 | Main round | 5.036 | 14.2.0 | `75c017f` | 4 / 4 |
 | Versions of the GitHub workflow (Ubuntu 24.04) | 5.020 | 13.2 | `ec70859` | 4 / 4 |
 
-## 14. Errors found and fixed
-
-| Error | Found by | Fixed in |
-| :--- | :--- | :---: |
-| `LR.W` reservations survived writes of other harts, so updates were lost | Shared counter on 4 harts | `d97b357` |
-| Another hart could write between the read and the write of an `AMO` | Shared counter on 4 harts | `d97b357` |
-| With 3 or 4 harts the bus lock was lost when atomics followed each other | Random multi-hart programs, formal proof | `3015ef9` |
-| `FENCE` and undefined codes wrote a register; misaligned atomics had an effect | Rule program, architecture tests | `3015ef9` |
-| Byte stores to the mailbox changed all bytes; writes to the mailbox left reservations | Rule program | `3015ef9` |
-
-## 15. Reproducing the results
+## 14. Reproducing the results
 
 ```bash
 ./run_tests.sh                                                # regression
